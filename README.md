@@ -4,7 +4,9 @@
 
 The ESP32 LaneShift module, reborn as a native VCV Rack module. Runs completely standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and stereo audio — and shares its patterns with the ESP32 and the browser Studio.
 
-## Status: 0.1.0 scaffold
+## Status: 2.0.0 preview scaffold
+
+> VCV Rack requires a plugin's version major to match the Rack ABI major, so preview builds use `2.x` versioning.
 
 This first repository pass establishes the new plugin identity and a working standalone Rack module:
 
