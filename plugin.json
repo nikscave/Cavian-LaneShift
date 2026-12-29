@@ -1,0 +1,22 @@
+{
+  "slug": "CavianLaneShift",
+  "name": "Cavian LaneShift",
+  "version": "0.1.0",
+  "license": "GPL-3.0-or-later",
+  "brand": "YourModulesMayVary",
+  "author": "YourModulesMayVary",
+  "authorEmail": "cavian@nikscave.com",
+  "pluginUrl": "https://github.com/nikscave/Cavian-LaneShift",
+  "manualUrl": "https://github.com/nikscave/Cavian-LaneShift",
+  "sourceUrl": "https://github.com/nikscave/Cavian-LaneShift",
+  "donateUrl": "",
+  "changelogUrl": "https://github.com/nikscave/Cavian-LaneShift/releases",
+  "modules": [
+    {
+      "slug": "CavianLaneShift",
+      "name": "LaneShift",
+      "description": "8-lane, 8-step polymetric sequencer and synth with 8 banks, 8 patterns, 8 gate outputs, master clock, reset, stereo audio, and standalone or ESP32-synced pattern library",
+      "tags": ["Sequencer", "Clock", "Synth", "Drum"]
+    }
+  ]
+}
