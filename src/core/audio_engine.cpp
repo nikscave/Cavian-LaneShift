@@ -85,6 +85,8 @@ HostAudioConfig defaultHostAudioConfig() {
       AudioVoice::OpenHat, AudioVoice::Tom, AudioVoice::Cowbell, AudioVoice::Zap};
   for (int c = 0; c < kAudioChannels; c++) {
     cfg.voices[c] = kDefaultVoices[c];
+    cfg.send1[c] = (c < 4) ? 0.8f : 0.0f;
+    cfg.send2[c] = (c >= 4) ? 0.8f : 0.0f;
     for (int s = 0; s < kAudioSteps; s++) cfg.notes[c][s] = 60;
   }
   return cfg;
@@ -622,15 +624,8 @@ void AudioEngine::render(int16_t* stereo, int frames, const HostAudioConfig& con
         VoiceState& v = voices_[c];
         if (!v.active) continue;
         const float s = renderVoice(v, invSampleRate_);
-        if (config.stereoBus) {
-          const float pan = (c & 1) ? 0.38f : 0.62f;
-          left += s * pan;
-          right += s * (1.0f - pan);
-        } else if (c < 4) {
-          left += s;
-        } else {
-          right += s;
-        }
+        left += s * config.send1[c];
+        right += s * config.send2[c];
       }
     } else {
       // Keep envelopes frozen and output silence when hosted audio is disabled.

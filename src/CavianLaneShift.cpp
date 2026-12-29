@@ -1,11 +1,15 @@
 // Cavian LaneShift — standalone 8-lane sequencer and synth for VCV Rack.
 // Brand: YourModulesMayVary
+//
+// 24 HP rework: dense sequencer grid + lane sound editor + dual output buses.
+// All panel lettering is drawn with NanoVG (Rack's SVG renderer ignores <text>).
 
 #include "plugin.hpp"
 
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <cstdio>
 #include <cstring>
 #include <string>
 #include <vector>
@@ -20,16 +24,92 @@ using namespace cavian;
 
 const NVGcolor kInk = nvgRGBA(236, 233, 225, 255);
 const NVGcolor kMuted = nvgRGBA(146, 153, 163, 255);
+const NVGcolor kDim = nvgRGBA(100, 110, 120, 255);
 const NVGcolor kAccent = nvgRGBA(215, 242, 74, 255);
 const NVGcolor kGate = nvgRGBA(255, 174, 61, 255);
 const NVGcolor kAudio = nvgRGBA(102, 179, 255, 255);
+const NVGcolor kDanger = nvgRGBA(255, 100, 100, 255);
 const NVGcolor kWell = nvgRGBA(7, 9, 11, 255);
 const NVGcolor kOff = nvgRGBA(23, 27, 31, 255);
 const NVGcolor kLine = nvgRGBA(42, 49, 56, 255);
 
-constexpr float kGridMm = 9.25f;
-constexpr float kGridXmm = 7.0f;
-constexpr float kGridYmm = 2.0f;
+// Layout in mm on the 24 HP (121.92 x 128.5 mm) panel.
+constexpr float kPanelW = 121.92f;
+constexpr float kPanelH = 128.5f;
+
+constexpr float kGutterX = 4.8f;
+constexpr float kGridX = 18.0f;
+constexpr float kGridY = 23.7f;
+constexpr float kCell = 8.0f;
+
+constexpr float kStatusX = 4.6f;
+constexpr float kStatusY = 89.7f;
+constexpr float kStatusW = 78.2f;
+constexpr float kStatusH = 6.5f;
+
+constexpr float kVoiceX = 86.2f;
+constexpr float kVoiceY = 23.8f;
+constexpr float kVoiceW = 31.5f;
+constexpr float kVoiceH = 8.0f;
+constexpr float kBtnY = 32.8f;
+constexpr float kMuteX = 86.2f;
+constexpr float kAuditionX = 102.3f;
+constexpr float kBtnW = 15.4f;
+constexpr float kBtnH = 7.2f;
+
+constexpr float kNoteX = 86.2f;
+constexpr float kNoteY = 43.2f;
+constexpr float kNoteW = 31.5f;
+constexpr float kNoteH = 22.0f;
+
+constexpr float kSend1X = 86.0f;
+constexpr float kSend2X = 102.5f;
+constexpr float kSendY = 65.8f;
+constexpr float kSendW = 15.5f;
+constexpr float kSendH = 16.0f;
+
+constexpr float kMeterX = 86.2f;
+constexpr float kMeterY = 87.4f;
+constexpr float kMeterW = 31.5f;
+constexpr float kMeterH = 8.2f;
+
+constexpr int kNoteMin = 36;
+constexpr int kNoteMax = 84;
+
+float mm(float value) {
+  return mm2px(Vec(value, 0.f)).x;
+}
+
+Vec mmv(float x, float y) {
+  return mm2px(Vec(x, y));
+}
+
+const char* voiceDisplayName(AudioVoice voice) {
+  static const char* kNames[] = {
+      "Kick", "Snare", "Ghost Snare", "Clap", "Rimshot", "Closed Hat", "Open Hat", "Crash",
+      "Shaker", "Tambourine", "Ride", "Hi Bell", "Lo Bell", "Tom", "Low Bongo", "High Bongo",
+      "Cowbell", "Zap", "Sub Bass", "Acid Bass", "Reese Bass", "Pluck", "Piano", "Piano Chords",
+      "EPiano", "EPiano Chords", "Organ", "Strings", "Brass", "Choir", "Lead", "Chord",
+      "Riser", "Impact", "Downlifter", "Custom Sample"};
+  const int i = (int)voice;
+  return (i >= 0 && i < (int)(sizeof(kNames) / sizeof(kNames[0]))) ? kNames[i] : "Kick";
+}
+
+std::string noteName(int midi) {
+  static const char* kNames[] = {"C", "C#", "D", "D#", "E", "F", "F#", "G", "G#", "A", "A#", "B"};
+  if (midi < 0) midi = 0;
+  if (midi > 127) midi = 127;
+  return std::string(kNames[midi % 12]) + std::to_string(midi / 12 - 1);
+}
+
+void drawText(NVGcontext* vg, float xmm, float ymm, const std::string& text, float px,
+              NVGcolor color, int align) {
+  nvgFontFaceId(vg, APP->window->uiFont->handle);
+  nvgFontSize(vg, px);
+  nvgFillColor(vg, color);
+  nvgTextAlign(vg, align | NVG_ALIGN_MIDDLE);
+  nvgText(vg, mm(xmm), mm(ymm), text.c_str(), nullptr);
+}
 
 class VecSink : public ByteSink {
  public:
@@ -88,8 +168,8 @@ struct CavianLaneShift : Module {
     CLOCK_OUTPUT,
     RESET_OUTPUT,
     ENUMS(GATE_OUTPUTS, kAudioChannels),
-    AUDIO_L_OUTPUT,
-    AUDIO_R_OUTPUT,
+    OUT1_OUTPUT,
+    OUT2_OUTPUT,
     OUTPUTS_LEN
   };
   enum LightId {
@@ -98,6 +178,7 @@ struct CavianLaneShift : Module {
   };
 
   Pattern pattern;
+  uint8_t patternNotes[kGroups][kPresets][kChannels][kSteps];
   AudioEngine audioEngine;
   HostAudioConfig audioConfig;
 
@@ -107,6 +188,7 @@ struct CavianLaneShift : Module {
 
   bool running = false;
   int currentStep = 0;
+  int noteEditStep = 0;
   uint32_t stepCount = 0;
   double phase = 0.0;
   float masterClockPulse = 0.0f;
@@ -119,7 +201,11 @@ struct CavianLaneShift : Module {
   int lastPresetKnob = -1;
   int lastChannelKnob = -1;
 
-  // Drag-paint state, edited on the UI thread only.
+  // UI meters (written by audio thread, read by meter widget).
+  float meterL = 0.f;
+  float meterR = 0.f;
+
+  // Grid drag state (UI thread).
   bool isDragging = false;
   uint8_t dragValue = 0;
   bool dragVisited[kAudioChannels][kSteps] = {};
@@ -132,8 +218,8 @@ struct CavianLaneShift : Module {
 
     configButton(RUN_PARAM, "Run / Stop");
 
-    configParam(GROUP_PARAM, 0.f, 7.f, 0.f, "Group (bank)");
-    configParam(PRESET_PARAM, 0.f, 7.f, 0.f, "Preset (pattern)");
+    configParam(GROUP_PARAM, 0.f, 7.f, 0.f, "Bank (group)");
+    configParam(PRESET_PARAM, 0.f, 7.f, 0.f, "Pattern (preset)");
     configParam(CHANNEL_PARAM, 0.f, 7.f, 0.f, "Active lane");
     for (int i = GROUP_PARAM; i <= CHANNEL_PARAM; i++) {
       paramQuantities[i]->snapEnabled = true;
@@ -147,12 +233,17 @@ struct CavianLaneShift : Module {
     for (int i = 0; i < kAudioChannels; i++) {
       configOutput(GATE_OUTPUTS + i, string::f("Gate %d", i + 1));
     }
-    configOutput(AUDIO_L_OUTPUT, "Audio L");
-    configOutput(AUDIO_R_OUTPUT, "Audio R");
+    configOutput(OUT1_OUTPUT, "Out 1");
+    configOutput(OUT2_OUTPUT, "Out 2");
 
     configLight(RUN_LIGHT, "Running");
 
     pattern.reset();
+    for (int g = 0; g < kGroups; g++)
+      for (int p = 0; p < kPresets; p++)
+        for (int c = 0; c < kChannels; c++)
+          for (int s = 0; s < kSteps; s++) patternNotes[g][p][c][s] = 60;
+
     audioConfig = defaultHostAudioConfig();
     audioConfig.enabled = true;
     audioConfig.soundOn = true;
@@ -179,9 +270,46 @@ struct CavianLaneShift : Module {
     lastChannelKnob = channel;
   }
 
+  void toggleMute(int channel) {
+    if (channel < 0 || channel >= kAudioChannels) return;
+    pattern.unmuted[channel] = pattern.unmuted[channel] ? 0 : 1;
+  }
+
+  uint8_t getNote(int channel, int step) const {
+    if (channel < 0 || channel >= kAudioChannels || step < 0 || step >= kSteps) return 60;
+    return patternNotes[pattern.activeGroup][pattern.activePreset][channel][step];
+  }
+
+  void setNote(int channel, int step, int note) {
+    if (channel < 0 || channel >= kAudioChannels || step < 0 || step >= kSteps) return;
+    note = clamp(note, kNoteMin, kNoteMax);
+    patternNotes[pattern.activeGroup][pattern.activePreset][channel][step] = (uint8_t)note;
+  }
+
+  void auditionLane() {
+    const int ch = pattern.activeChannel;
+    audioConfig.enabled = true;
+    audioConfig.soundOn = true;
+    audioEngine.triggerOne((uint8_t)noteEditStep, ch, false, getNote(ch, noteEditStep),
+                           audioConfig.voices[ch]);
+  }
+
+  void setSend(int channel, int which, float value) {
+    if (channel < 0 || channel >= kAudioChannels) return;
+    value = clamp(value, 0.f, 1.f);
+    if (which == 0) audioConfig.send1[channel] = value;
+    else audioConfig.send2[channel] = value;
+  }
+
+  float getSend(int channel, int which) const {
+    if (channel < 0 || channel >= kAudioChannels) return 0.f;
+    return which == 0 ? audioConfig.send1[channel] : audioConfig.send2[channel];
+  }
+
   void gridPress(int channel, int step) {
     if (channel < 0 || channel >= kAudioChannels || step < 0 || step >= kSteps) return;
     setActiveLane(channel);
+    noteEditStep = step;
     uint8_t& cell = pattern.cave[pattern.activeGroup][pattern.activePreset][channel][step];
     dragValue = cycleStepValue(cell, pattern.stepTypeMode != 0);
     cell = dragValue;
@@ -201,6 +329,7 @@ struct CavianLaneShift : Module {
   void gridRightClick(int channel, int step) {
     if (channel < 0 || channel >= kAudioChannels || step < 0 || step >= kSteps) return;
     setActiveLane(channel);
+    noteEditStep = step;
     pattern.cave[pattern.activeGroup][pattern.activePreset][channel][step] = kStepOff;
   }
 
@@ -220,7 +349,7 @@ struct CavianLaneShift : Module {
       audioEngine.setSampleRate((uint32_t)std::round(args.sampleRate));
     }
 
-    // Knob navigation updates the active pattern view when the user moves a knob.
+    // Navigation knobs.
     const int gKnob = clamp((int)std::lround(params[GROUP_PARAM].getValue()), 0, kGroups - 1);
     const int pKnob = clamp((int)std::lround(params[PRESET_PARAM].getValue()), 0, kPresets - 1);
     const int cKnob = clamp((int)std::lround(params[CHANNEL_PARAM].getValue()), 0, kChannels - 1);
@@ -275,87 +404,97 @@ struct CavianLaneShift : Module {
     if (!running) {
       for (int c = 0; c < kAudioChannels; c++) outputs[GATE_OUTPUTS + c].setVoltage(0.f);
       outputs[CLOCK_OUTPUT].setVoltage(0.f);
-      outputs[AUDIO_L_OUTPUT].setVoltage(0.f);
-      outputs[AUDIO_R_OUTPUT].setVoltage(0.f);
-      return;
-    }
-
-    const bool externalClock = inputs[CLK_INPUT].isConnected();
-    bool advance = false;
-    if (externalClock) {
-      if (clockTrigger.process(inputs[CLK_INPUT].getVoltage())) {
-        advance = true;
-        phase = 0.0;
-      }
+      masterClockPulse = 0.f;
+      for (int c = 0; c < kAudioChannels; c++) gatePulse[c] = 0.f;
     } else {
-      const double stepSeconds = 60.0 / (double)std::max(20, bpm) / 4.0;
-      phase += (double)args.sampleTime;
-      if (phase >= stepSeconds) {
-        phase -= stepSeconds;
-        if (phase >= stepSeconds) phase = 0.0;  // avoid spiral after a stall
-        advance = true;
-      }
-    }
-
-    if (advance) {
-      currentStep = (currentStep + 1) % kSteps;
-      if (currentStep == 0) {
-        advanceLoop(pattern);
-        // Keep the panel knobs in sync with pattern/group loop progression.
-        params[GROUP_PARAM].setValue((float)pattern.activeGroup);
-        params[PRESET_PARAM].setValue((float)pattern.activePreset);
-        lastGroupKnob = pattern.activeGroup;
-        lastPresetKnob = pattern.activePreset;
-      }
-
-      uint8_t values[kAudioChannels];
-      for (int c = 0; c < kAudioChannels; c++) {
-        values[c] = pattern.cave[pattern.activeGroup][pattern.activePreset][c][currentStep];
-        if (pattern.unmuted[c] && values[c] != kStepOff) {
-          outputs[GATE_OUTPUTS + c].setVoltage(10.f);
-          gateIsTrigger[c] = (values[c] == kStepTrigger);
-          gatePulse[c] = gateIsTrigger[c] ? 0.010f : 0.f;
-        } else {
-          outputs[GATE_OUTPUTS + c].setVoltage(0.f);
-          gateIsTrigger[c] = false;
-          gatePulse[c] = 0.f;
+      const bool externalClock = inputs[CLK_INPUT].isConnected();
+      bool advance = false;
+      if (externalClock) {
+        if (clockTrigger.process(inputs[CLK_INPUT].getVoltage())) {
+          advance = true;
+          phase = 0.0;
+        }
+      } else {
+        const double stepSeconds = 60.0 / (double)std::max(20, bpm) / 4.0;
+        phase += (double)args.sampleTime;
+        if (phase >= stepSeconds) {
+          phase -= stepSeconds;
+          if (phase >= stepSeconds) phase = 0.0;
+          advance = true;
         }
       }
 
-      // Hosted audio engine: triggers active unmuted lanes with swing/gate info.
-      audioEngine.triggerStep((uint8_t)currentStep, values, pattern.unmuted, audioConfig);
+      if (advance) {
+        currentStep = (currentStep + 1) % kSteps;
+        if (currentStep == 0) {
+          advanceLoop(pattern);
+          params[GROUP_PARAM].setValue((float)pattern.activeGroup);
+          params[PRESET_PARAM].setValue((float)pattern.activePreset);
+          lastGroupKnob = pattern.activeGroup;
+          lastPresetKnob = pattern.activePreset;
+        }
 
-      masterClockPulse = 0.002f;
-      outputs[CLOCK_OUTPUT].setVoltage(10.f);
-      stepCount++;
-    }
-
-    // Trigger pulse shortening (triggers are 10 ms; gates stay high until next step).
-    for (int c = 0; c < kAudioChannels; c++) {
-      if (gatePulse[c] > 0.f) {
-        gatePulse[c] -= args.sampleTime;
-        if (gatePulse[c] <= 0.f) {
-          gatePulse[c] = 0.f;
-          if (gateIsTrigger[c]) {
+        uint8_t values[kAudioChannels];
+        for (int c = 0; c < kAudioChannels; c++) {
+          values[c] = pattern.cave[pattern.activeGroup][pattern.activePreset][c][currentStep];
+          if (pattern.unmuted[c] && values[c] != kStepOff) {
+            outputs[GATE_OUTPUTS + c].setVoltage(10.f);
+            gateIsTrigger[c] = (values[c] == kStepTrigger);
+            gatePulse[c] = gateIsTrigger[c] ? 0.010f : 0.f;
+          } else {
             outputs[GATE_OUTPUTS + c].setVoltage(0.f);
             gateIsTrigger[c] = false;
+            gatePulse[c] = 0.f;
+          }
+        }
+
+        // Trigger each active lane with its per-pattern note and selected voice.
+        for (int c = 0; c < kAudioChannels; c++) {
+          if (!pattern.unmuted[c]) continue;
+          const uint8_t v = values[c];
+          if (v != kStepTrigger && v != kStepGate) continue;
+          audioEngine.triggerOne((uint8_t)currentStep, c, v == kStepGate,
+                                 getNote(c, currentStep), audioConfig.voices[c]);
+        }
+
+        masterClockPulse = 0.002f;
+        outputs[CLOCK_OUTPUT].setVoltage(10.f);
+        stepCount++;
+      }
+
+      for (int c = 0; c < kAudioChannels; c++) {
+        if (gatePulse[c] > 0.f) {
+          gatePulse[c] -= args.sampleTime;
+          if (gatePulse[c] <= 0.f) {
+            gatePulse[c] = 0.f;
+            if (gateIsTrigger[c]) {
+              outputs[GATE_OUTPUTS + c].setVoltage(0.f);
+              gateIsTrigger[c] = false;
+            }
           }
         }
       }
-    }
 
-    if (masterClockPulse > 0.f) {
-      masterClockPulse -= args.sampleTime;
-      if (masterClockPulse <= 0.f) {
-        masterClockPulse = 0.f;
-        outputs[CLOCK_OUTPUT].setVoltage(0.f);
+      if (masterClockPulse > 0.f) {
+        masterClockPulse -= args.sampleTime;
+        if (masterClockPulse <= 0.f) {
+          masterClockPulse = 0.f;
+          outputs[CLOCK_OUTPUT].setVoltage(0.f);
+        }
       }
     }
 
+    // Audio render runs even while stopped so Audition and release tails work.
+    audioConfig.enabled = true;
+    audioConfig.soundOn = true;
     int16_t stereo[2] = {0, 0};
     audioEngine.render(stereo, 1, audioConfig);
-    outputs[AUDIO_L_OUTPUT].setVoltage((float)stereo[0] * (5.0f / 32768.0f));
-    outputs[AUDIO_R_OUTPUT].setVoltage((float)stereo[1] * (5.0f / 32768.0f));
+    const float l = (float)stereo[0] / 32768.f;
+    const float r = (float)stereo[1] / 32768.f;
+    outputs[OUT1_OUTPUT].setVoltage(l * 5.f);
+    outputs[OUT2_OUTPUT].setVoltage(r * 5.f);
+    meterL = std::max(std::fabs(l), meterL * 0.92f);
+    meterR = std::max(std::fabs(r), meterR * 0.92f);
   }
 
   json_t* dataToJson() override {
@@ -368,22 +507,28 @@ struct CavianLaneShift : Module {
       json_object_set_new(rootJ, "patternHex", json_string(hex.c_str()));
     }
 
+    std::vector<uint8_t> noteBytes(kGroups * kPresets * kChannels * kSteps);
+    size_t ni = 0;
+    for (int g = 0; g < kGroups; g++)
+      for (int p = 0; p < kPresets; p++)
+        for (int c = 0; c < kChannels; c++)
+          for (int s = 0; s < kSteps; s++) noteBytes[ni++] = patternNotes[g][p][c][s];
+    json_object_set_new(rootJ, "notesHex", json_string(bytesToHex(noteBytes).c_str()));
+
     json_t* voicesJ = json_array();
     for (int c = 0; c < kAudioChannels; c++) {
       json_array_append_new(voicesJ, json_string(audioVoiceName(audioConfig.voices[c])));
     }
     json_object_set_new(rootJ, "voices", voicesJ);
 
-    json_t* notesJ = json_array();
+    json_t* send1J = json_array();
+    json_t* send2J = json_array();
     for (int c = 0; c < kAudioChannels; c++) {
-      json_t* rowJ = json_array();
-      for (int s = 0; s < kAudioSteps; s++) {
-        json_array_append_new(rowJ, json_integer(audioConfig.notes[c][s]));
-      }
-      json_array_append_new(notesJ, rowJ);
+      json_array_append_new(send1J, json_real(audioConfig.send1[c]));
+      json_array_append_new(send2J, json_real(audioConfig.send2[c]));
     }
-    json_object_set_new(rootJ, "notes", notesJ);
-
+    json_object_set_new(rootJ, "send1", send1J);
+    json_object_set_new(rootJ, "send2", send2J);
     return rootJ;
   }
 
@@ -398,6 +543,25 @@ struct CavianLaneShift : Module {
       }
     }
 
+    for (int g = 0; g < kGroups; g++)
+      for (int p = 0; p < kPresets; p++)
+        for (int c = 0; c < kChannels; c++)
+          for (int s = 0; s < kSteps; s++) patternNotes[g][p][c][s] = 60;
+
+    json_t* notesJ = json_object_get(rootJ, "notesHex");
+    if (notesJ && json_is_string(notesJ)) {
+      std::vector<uint8_t> bytes;
+      if (hexToBytes(json_string_value(notesJ), bytes) &&
+          bytes.size() == kGroups * kPresets * kChannels * kSteps) {
+        size_t ni = 0;
+        for (int g = 0; g < kGroups; g++)
+          for (int p = 0; p < kPresets; p++)
+            for (int c = 0; c < kChannels; c++)
+              for (int s = 0; s < kSteps; s++)
+                patternNotes[g][p][c][s] = (uint8_t)clamp((int)bytes[ni++], kNoteMin, kNoteMax);
+      }
+    }
+
     json_t* voicesJ = json_object_get(rootJ, "voices");
     if (voicesJ && json_is_array(voicesJ)) {
       for (int c = 0; c < kAudioChannels; c++) {
@@ -408,23 +572,32 @@ struct CavianLaneShift : Module {
         }
       }
     }
-    json_t* notesJ = json_object_get(rootJ, "notes");
-    if (notesJ && json_is_array(notesJ)) {
+
+    // Sends: fall back to the default split routing if absent.
+    HostAudioConfig defaults = defaultHostAudioConfig();
+    for (int c = 0; c < kAudioChannels; c++) {
+      audioConfig.send1[c] = defaults.send1[c];
+      audioConfig.send2[c] = defaults.send2[c];
+    }
+    json_t* s1 = json_object_get(rootJ, "send1");
+    json_t* s2 = json_object_get(rootJ, "send2");
+    if (s1 && json_is_array(s1)) {
       for (int c = 0; c < kAudioChannels; c++) {
-        json_t* rowJ = json_array_get(notesJ, c);
-        if (!rowJ || !json_is_array(rowJ)) continue;
-        for (int s = 0; s < kAudioSteps; s++) {
-          json_t* n = json_array_get(rowJ, s);
-          if (n && json_is_integer(n)) {
-            audioConfig.notes[c][s] = (uint8_t)clamp((int)json_integer_value(n), 0, 127);
-          }
-        }
+        json_t* v = json_array_get(s1, c);
+        if (v && json_is_number(v)) audioConfig.send1[c] = clamp((float)json_number_value(v), 0.f, 1.f);
+      }
+    }
+    if (s2 && json_is_array(s2)) {
+      for (int c = 0; c < kAudioChannels; c++) {
+        json_t* v = json_array_get(s2, c);
+        if (v && json_is_number(v)) audioConfig.send2[c] = clamp((float)json_number_value(v), 0.f, 1.f);
       }
     }
 
-    // Transport starts paused like the hardware; pattern/params are restored.
+    // Transport starts paused; pattern and params are restored.
     running = false;
     currentStep = -1;
+    noteEditStep = 0;
     phase = 0.0;
     stepCount = 0;
     clearGates();
@@ -436,50 +609,49 @@ struct CavianLaneShift : Module {
 };
 
 // ---------------------------------------------------------------------------
-// UI widgets
+// Panel labels (NanoVG; Rack's SVG renderer does not render <text>)
 // ---------------------------------------------------------------------------
 
-struct LaneShiftDisplay : Widget {
-  CavianLaneShift* module = nullptr;
-
+struct PanelLabels : Widget {
   void draw(const DrawArgs& args) override {
-    if (!module) return;
-    const float w = box.size.x;
-    const float h = box.size.y;
-    nvgBeginPath(args.vg);
-    nvgRoundedRect(args.vg, 0, 0, w, h, 4.f);
-    nvgFillColor(args.vg, kWell);
-    nvgFill(args.vg);
-    nvgStrokeColor(args.vg, kLine);
-    nvgStrokeWidth(args.vg, 1.f);
-    nvgStroke(args.vg);
+    // Title and brand.
+    drawText(args.vg, 6.5f, 5.2f, "CAVIAN", 13.f, kInk, NVG_ALIGN_LEFT);
+    drawText(args.vg, 27.5f, 5.2f, "LANESHIFT", 13.f, kAccent, NVG_ALIGN_LEFT);
+    drawText(args.vg, 109.0f, 3.8f, "YOURMODULESMAYVARY", 5.6f, kMuted, NVG_ALIGN_RIGHT);
+    drawText(args.vg, 109.0f, 6.5f, "@yourmodulesmayvary", 5.0f, kDim, NVG_ALIGN_RIGHT);
 
-    nvgFontFaceId(args.vg, APP->window->uiFont->handle);
-    nvgTextAlign(args.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+    // Header control labels.
+    drawText(args.vg, 58.0f, 18.4f, "BPM", 5.6f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, 75.2f, 18.4f, "RUN", 5.6f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, 88.0f, 18.4f, "GROUP", 5.4f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, 100.0f, 18.4f, "PRESET", 5.4f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, 112.0f, 18.4f, "LANE", 5.4f, kMuted, NVG_ALIGN_CENTER);
 
-    const Pattern& p = module->pattern;
+    // Sequencer header / step numbers.
+    drawText(args.vg, 4.8f, 21.3f, "SEQ", 5.2f, kDim, NVG_ALIGN_LEFT);
+    for (int s = 0; s < kSteps; s++) {
+      drawText(args.vg, kGridX + (s + 0.5f) * kCell, 21.3f, std::to_string(s + 1), 5.2f, kDim,
+               NVG_ALIGN_CENTER);
+    }
+    drawText(args.vg, 86.2f, 21.3f, "LANE EDIT", 5.2f, kDim, NVG_ALIGN_LEFT);
 
-    nvgFontSize(args.vg, 13.f);
-    nvgFillColor(args.vg, module->running ? kAccent : kMuted);
-    nvgText(args.vg, 10.f, h * 0.24f, module->running ? "RUN" : "STOP", nullptr);
-
-    nvgFillColor(args.vg, kMuted);
-    nvgText(args.vg, w - 10.f - 62.f, h * 0.24f, string::f("%d BPM", p.bpm).c_str(), nullptr);
-
-    nvgFontSize(args.vg, 11.f);
-    nvgFillColor(args.vg, kInk);
-    const std::string pos = string::f("G%d  P%d  CH%d", p.activeGroup + 1, p.activePreset + 1,
-                                      p.activeChannel + 1);
-    nvgText(args.vg, 10.f, h * 0.51f, pos.c_str(), nullptr);
-
-    nvgFillColor(args.vg, kMuted);
-    const std::string stepText = string::f("STEP %d/8", ((module->currentStep % kSteps) + kSteps) % kSteps + 1);
-    nvgText(args.vg, 10.f, h * 0.75f, stepText.c_str(), nullptr);
-
-    nvgFillColor(args.vg, kMuted);
-    nvgText(args.vg, 10.f, h * 0.93f, "YOURMODULESMAYVARY", nullptr);
+    // Patch-bay labels.
+    static const char* kRow1[] = {"CLK IN", "RESET IN", "CLK OUT", "RESET OUT", "OUT 1", "OUT 2"};
+    static const float kRow1X[] = {11.0f, 31.0f, 51.0f, 71.0f, 91.0f, 111.0f};
+    for (int i = 0; i < 6; i++) {
+      const NVGcolor c = (i >= 4) ? kAudio : kMuted;
+      drawText(args.vg, kRow1X[i], 101.8f, kRow1[i], 5.6f, c, NVG_ALIGN_CENTER);
+    }
+    for (int i = 0; i < 8; i++) {
+      drawText(args.vg, 11.0f + 14.0f * i, 114.6f, string::f("GATE %d", i + 1), 5.0f, kGate,
+               NVG_ALIGN_CENTER);
+    }
   }
 };
+
+// ---------------------------------------------------------------------------
+// Sequencer grid + lane gutter
+// ---------------------------------------------------------------------------
 
 struct StepCell : Widget {
   CavianLaneShift* module = nullptr;
@@ -520,36 +692,42 @@ struct StepGrid : Widget {
   CavianLaneShift* module = nullptr;
 
   void draw(const DrawArgs& args) override {
-    if (!module) return;
-    const Pattern& p = module->pattern;
-    const float cell = mm2px(kGridMm);
-    const float x0 = mm2px(kGridXmm);
-    const float y0 = mm2px(kGridYmm);
-    const int activeStep = ((module->currentStep % kSteps) + kSteps) % kSteps;
+    static const uint8_t kPreview[8][8] = {
+        {1, 0, 0, 0, 1, 0, 0, 0},
+        {0, 0, 1, 0, 0, 0, 1, 0},
+        {0, 0, 0, 0, 0, 0, 1, 0},
+        {1, 0, 1, 0, 1, 0, 1, 0},
+        {0, 0, 9, 0, 0, 0, 9, 0},
+        {0, 0, 0, 0, 0, 0, 0, 1},
+        {0, 0, 0, 9, 0, 0, 0, 0},
+        {0, 0, 0, 0, 0, 1, 0, 0}};
+    const int activeChannel = module ? module->pattern.activeChannel : 0;
+    const float cell = mm(kCell);
+    const int activeStep = module ? (((module->currentStep % kSteps) + kSteps) % kSteps) : -1;
 
-    nvgFontFaceId(args.vg, APP->window->uiFont->handle);
-    nvgFontSize(args.vg, 10.f);
-    nvgTextAlign(args.vg, NVG_ALIGN_RIGHT | NVG_ALIGN_MIDDLE);
-
-    for (int r = 0; r < kAudioChannels; r++) {
-      nvgFillColor(args.vg, (r == p.activeChannel) ? kAccent : kMuted);
-      const std::string label = string::f("CH%d", r + 1);
-      nvgText(args.vg, x0 - 5.f, y0 + r * cell + cell * 0.5f + 1.f, label.c_str(), nullptr);
-    }
+    nvgBeginPath(args.vg);
+    nvgRect(args.vg, 0, activeChannel * cell, box.size.x, cell);
+    nvgFillColor(args.vg, nvgRGBA(215, 242, 74, 14));
+    nvgFill(args.vg);
 
     for (int r = 0; r < kAudioChannels; r++) {
       for (int s = 0; s < kSteps; s++) {
-        const float x = x0 + s * cell;
-        const float y = y0 + r * cell;
-        const float pad = 2.2f;
-        const uint8_t value = p.cave[p.activeGroup][p.activePreset][r][s];
+        const float x = s * cell;
+        const float y = r * cell;
+        const float pad = 2.0f;
+        const uint8_t value = module
+                                  ? module->pattern.cave[module->pattern.activeGroup]
+                                                    [module->pattern.activePreset][r][s]
+                                  : kPreview[r][s];
+        const bool unmuted = module ? module->pattern.unmuted[r] != 0 : true;
 
         NVGcolor fill = kOff;
-        if (value == kStepTrigger) fill = nvgRGBA(236, 231, 220, 255);
+        if (!unmuted) fill = nvgRGBA(18, 20, 22, 255);
+        else if (value == kStepTrigger) fill = nvgRGBA(236, 231, 220, 255);
         else if (value == kStepGate) fill = kGate;
 
         nvgBeginPath(args.vg);
-        nvgRoundedRect(args.vg, x + pad, y + pad, cell - pad * 2, cell - pad * 2, 2.4f);
+        nvgRoundedRect(args.vg, x + pad, y + pad, cell - pad * 2, cell - pad * 2, 2.1f);
         nvgFillColor(args.vg, fill);
         nvgFill(args.vg);
 
@@ -558,23 +736,406 @@ struct StepGrid : Widget {
           nvgStrokeWidth(args.vg, 1.f);
           nvgStroke(args.vg);
         }
-
-        if (module->running && s == activeStep) {
+        if (module && module->running && s == activeStep) {
           nvgBeginPath(args.vg);
-          nvgRoundedRect(args.vg, x + pad - 1.f, y + pad - 1.f, cell - pad * 2 + 2.f, cell - pad * 2 + 2.f, 3.f);
+          nvgRoundedRect(args.vg, x + pad - 1.f, y + pad - 1.f, cell - pad * 2 + 2.f,
+                         cell - pad * 2 + 2.f, 3.f);
           nvgStrokeColor(args.vg, kAccent);
-          nvgStrokeWidth(args.vg, 1.6f);
+          nvgStrokeWidth(args.vg, 1.5f);
           nvgStroke(args.vg);
         }
-
-        if (r == p.activeChannel && value == kStepGate) {
+        if (r == activeChannel && value == kStepGate) {
           nvgBeginPath(args.vg);
-          nvgCircle(args.vg, x + cell * 0.5f, y + cell * 0.5f, 2.4f);
+          nvgCircle(args.vg, x + cell * 0.5f, y + cell * 0.5f, 2.2f);
           nvgFillColor(args.vg, nvgRGBA(42, 24, 2, 180));
           nvgFill(args.vg);
         }
       }
     }
+  }
+};
+
+struct LaneGutter : Widget {
+  CavianLaneShift* module = nullptr;
+  int lane = 0;
+
+  void onButton(const event::Button& e) override {
+    if (!module) return;
+    if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_LEFT) {
+      const float muteX = box.size.x - mm(3.2f);
+      if (e.pos.x >= muteX) {
+        module->toggleMute(lane);
+      } else {
+        module->setActiveLane(lane);
+      }
+      e.consume(this);
+      return;
+    }
+    if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_RIGHT) {
+      module->toggleMute(lane);
+      e.consume(this);
+      return;
+    }
+    Widget::onButton(e);
+  }
+
+  void draw(const DrawArgs& args) override {
+    const bool active = module ? (module->pattern.activeChannel == lane) : (lane == 0);
+    const bool muted = module ? !module->pattern.unmuted[lane] : false;
+    const float w = box.size.x;
+    const float h = box.size.y;
+
+    if (active) {
+      nvgBeginPath(args.vg);
+      nvgRoundedRect(args.vg, 0.8f, 1.2f, w - 1.6f, h - 2.4f, 2.2f);
+      nvgFillColor(args.vg, nvgRGBA(215, 242, 74, 24));
+      nvgFill(args.vg);
+      nvgStrokeColor(args.vg, nvgRGBA(215, 242, 74, 150));
+      nvgStrokeWidth(args.vg, 1.f);
+      nvgStroke(args.vg);
+    }
+
+    drawText(args.vg, 2.2f, h * 0.5f, string::f("CH%d", lane + 1), 8.5f,
+             muted ? kDim : (active ? kAccent : kInk), NVG_ALIGN_LEFT);
+
+    // Mute button.
+    const float mx = w - mm(2.2f);
+    const float my = h * 0.5f;
+    nvgBeginPath(args.vg);
+    nvgCircle(args.vg, mx, my, 2.5f);
+    nvgFillColor(args.vg, muted ? nvgRGBA(255, 100, 100, 55) : nvgRGBA(255, 255, 255, 10));
+    nvgFill(args.vg);
+    nvgStrokeColor(args.vg, muted ? kDanger : kLine);
+    nvgStrokeWidth(args.vg, 1.f);
+    nvgStroke(args.vg);
+    if (muted) {
+      nvgBeginPath(args.vg);
+      nvgMoveTo(args.vg, mx - 1.3f, my - 1.3f);
+      nvgLineTo(args.vg, mx + 1.3f, my + 1.3f);
+      nvgStrokeColor(args.vg, kDanger);
+      nvgStrokeWidth(args.vg, 1.2f);
+      nvgStroke(args.vg);
+    }
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Main status display (under the grid)
+// ---------------------------------------------------------------------------
+
+struct MainStatus : Widget {
+  CavianLaneShift* module = nullptr;
+
+  void draw(const DrawArgs& args) override {
+    std::string line1, line2;
+    bool running = false;
+    if (module) {
+      const Pattern& p = module->pattern;
+      const int ch = p.activeChannel;
+      const int step = module->noteEditStep;
+      running = module->running;
+      line1 = string::f("%s  %d BPM  G%d P%d CH%d", running ? "RUN" : "STOP", p.bpm,
+                        p.activeGroup + 1, p.activePreset + 1, ch + 1);
+      line2 = string::f("STEP %d/8  %s  %s  S1 %d  S2 %d", step + 1,
+                        noteName(module->getNote(ch, step)).c_str(),
+                        voiceDisplayName(module->audioConfig.voices[ch]),
+                        (int)std::lround(module->audioConfig.send1[ch] * 100.f),
+                        (int)std::lround(module->audioConfig.send2[ch] * 100.f));
+    } else {
+      line1 = "STOP  124 BPM  G1 P1 CH1";
+      line2 = "STEP 1/8  C4  Kick  S1 80  S2 0";
+    }
+    drawText(args.vg, 1.6f, box.size.y * 0.30f, line1, 7.6f, running ? kAccent : kMuted,
+             NVG_ALIGN_LEFT);
+    drawText(args.vg, 1.6f, box.size.y * 0.72f, line2, 7.0f, kInk, NVG_ALIGN_LEFT);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// Lane editor widgets
+// ---------------------------------------------------------------------------
+
+struct VoiceButton : Widget {
+  CavianLaneShift* module = nullptr;
+
+  void onButton(const event::Button& e) override {
+    if (!module) return;
+    if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+    e.consume(this);
+
+    const int lane = module->pattern.activeChannel;
+    CavianLaneShift* m = module;
+    ui::Menu* menu = createMenu();
+    menu->addChild(createMenuLabel(string::f("Lane %d voice", lane + 1)));
+
+    auto addGroup = [&](const char* title, int lo, int hi) {
+      menu->addChild(createSubmenuItem(title, "", [=](ui::Menu* sub) {
+        for (int i = lo; i <= hi; i++) {
+          const AudioVoice v = (AudioVoice)i;
+          const bool current = (m->audioConfig.voices[lane] == v);
+          sub->addChild(createMenuItem(voiceDisplayName(v), current ? "✓" : "", [=]() {
+            m->audioConfig.voices[lane] = v;
+          }));
+        }
+      }));
+    };
+    addGroup("Drums", 0, 17);
+    addGroup("Synth / Keys / Bass", 18, 31);
+    addGroup("FX", 32, 34);
+    addGroup("Custom", 35, 35);
+  }
+
+  void draw(const DrawArgs& args) override {
+    const float w = box.size.x;
+    const float h = box.size.y;
+    nvgBeginPath(args.vg);
+    nvgRoundedRect(args.vg, 0, 0, w, h, 3.f);
+    nvgFillColor(args.vg, nvgRGBA(26, 33, 39, 255));
+    nvgFill(args.vg);
+    nvgStrokeColor(args.vg, kLine);
+    nvgStrokeWidth(args.vg, 1.f);
+    nvgStroke(args.vg);
+
+    std::string label = "Kick";
+    if (module) {
+      const int ch = module->pattern.activeChannel;
+      label = voiceDisplayName(module->audioConfig.voices[ch]);
+    }
+    nvgFillColor(args.vg, kInk);
+    nvgFontFaceId(args.vg, APP->window->uiFont->handle);
+    nvgFontSize(args.vg, 10.5f);
+    nvgTextAlign(args.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
+    nvgText(args.vg, 5.f, h * 0.5f, label.c_str(), nullptr);
+    drawText(args.vg, w / mm(1.f) - 2.2f, h / mm(1.f) * 0.5f, "▾", 9.f, kAccent, NVG_ALIGN_RIGHT);
+  }
+};
+
+struct LaneActionButton : Widget {
+  CavianLaneShift* module = nullptr;
+  int kind = 0;  // 0 = mute, 1 = audition
+
+  void onButton(const event::Button& e) override {
+    if (!module) return;
+    if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+    if (kind == 0) module->toggleMute(module->pattern.activeChannel);
+    else module->auditionLane();
+    e.consume(this);
+  }
+
+  void draw(const DrawArgs& args) override {
+    const float w = box.size.x;
+    const float h = box.size.y;
+    const bool muted = kind == 0 && module && !module->pattern.unmuted[module->pattern.activeChannel];
+    nvgBeginPath(args.vg);
+    nvgRoundedRect(args.vg, 0, 0, w, h, 2.8f);
+    nvgFillColor(args.vg, muted ? nvgRGBA(255, 100, 100, 38) : nvgRGBA(24, 31, 36, 255));
+    nvgFill(args.vg);
+    nvgStrokeColor(args.vg, muted ? kDanger : kLine);
+    nvgStrokeWidth(args.vg, 1.f);
+    nvgStroke(args.vg);
+
+    const char* label = kind == 0 ? (muted ? "MUTED" : "MUTE") : "AUDITION";
+    drawText(args.vg, w / mm(1.f) * 0.5f, h / mm(1.f) * 0.5f, label, 7.4f,
+             muted ? kDanger : kInk, NVG_ALIGN_CENTER);
+  }
+};
+
+struct PitchStrip : Widget {
+  CavianLaneShift* module = nullptr;
+  float dragAccum = 0.f;
+
+  float barTop() const { return mm(4.8f); }
+  float barBottom() const { return box.size.y - mm(0.8f); }
+  float cellW() const { return box.size.x / (float)kSteps; }
+
+  void onButton(const event::Button& e) override {
+    if (!module) return;
+    if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+    const int step = clamp((int)(e.pos.x / cellW()), 0, kSteps - 1);
+    module->noteEditStep = step;
+    const float top = barTop();
+    const float bottom = barBottom();
+    const float t = 1.f - clamp((e.pos.y - top) / std::max(1.f, bottom - top), 0.f, 1.f);
+    const int note = kNoteMin + (int)std::lround(t * (kNoteMax - kNoteMin));
+    module->setNote(module->pattern.activeChannel, step, note);
+    dragAccum = 0.f;
+    APP->event->setDraggedWidget(this, GLFW_MOUSE_BUTTON_LEFT);
+    e.consume(this);
+  }
+
+  void onDragMove(const event::DragMove& e) override {
+    if (!module) return;
+    dragAccum += e.mouseDelta.y;
+    const float pxPerStep = 4.f;
+    while (dragAccum >= pxPerStep) {
+      const int ch = module->pattern.activeChannel;
+      module->setNote(ch, module->noteEditStep,
+                      (int)module->getNote(ch, module->noteEditStep) - 1);
+      dragAccum -= pxPerStep;
+    }
+    while (dragAccum <= -pxPerStep) {
+      const int ch = module->pattern.activeChannel;
+      module->setNote(ch, module->noteEditStep,
+                      (int)module->getNote(ch, module->noteEditStep) + 1);
+      dragAccum += pxPerStep;
+    }
+    e.consume(this);
+  }
+
+  void onDragEnd(const event::DragEnd& e) override {
+    dragAccum = 0.f;
+    e.consume(this);
+  }
+
+  void draw(const DrawArgs& args) override {
+    static const int kPreviewNotes[8] = {60, 60, 64, 60, 67, 60, 64, 60};
+    const int ch = module ? module->pattern.activeChannel : 0;
+    const int editStep = module ? module->noteEditStep : 0;
+    const float w = box.size.x;
+
+    drawText(args.vg, 1.4f, 2.3f, "NOTE", 6.2f, kAccent, NVG_ALIGN_LEFT);
+    const std::string curNote = module ? noteName(module->getNote(ch, editStep))
+                                       : noteName(kPreviewNotes[editStep]);
+    drawText(args.vg, w / mm(1.f) - 1.4f, 2.3f, curNote, 6.2f, kInk, NVG_ALIGN_RIGHT);
+
+    const float top = barTop();
+    const float bottom = barBottom();
+    const float cw = cellW();
+    const float gap = std::max(2.f, cw * 0.14f);
+    for (int s = 0; s < kSteps; s++) {
+      const float x = s * cw + gap * 0.5f;
+      const float bw = cw - gap;
+      nvgBeginPath(args.vg);
+      nvgRoundedRect(args.vg, x, top, bw, bottom - top, 1.8f);
+      nvgFillColor(args.vg, nvgRGBA(15, 20, 24, 255));
+      nvgFill(args.vg);
+      if (s == editStep) {
+        nvgStrokeColor(args.vg, kAccent);
+        nvgStrokeWidth(args.vg, 1.1f);
+        nvgStroke(args.vg);
+      } else {
+        nvgStrokeColor(args.vg, nvgRGBA(42, 49, 56, 255));
+        nvgStrokeWidth(args.vg, 0.8f);
+        nvgStroke(args.vg);
+      }
+
+      const int note = module ? module->getNote(ch, s) : kPreviewNotes[s];
+      const float t = (float)(note - kNoteMin) / (float)(kNoteMax - kNoteMin);
+      const float fillH = std::max(2.f, (bottom - top) * t);
+      nvgBeginPath(args.vg);
+      nvgRoundedRect(args.vg, x + 0.7f, bottom - fillH, bw - 1.4f, fillH - 0.3f, 1.5f);
+      nvgFillColor(args.vg, s == editStep ? kAccent : nvgRGBA(102, 179, 255, 170));
+      nvgFill(args.vg);
+    }
+  }
+};
+
+struct SendKnob : Widget {
+  CavianLaneShift* module = nullptr;
+  int which = 0;  // 0 = send 1, 1 = send 2
+
+  void onButton(const event::Button& e) override {
+    if (!module) return;
+    if (e.action == GLFW_PRESS && e.button == GLFW_MOUSE_BUTTON_RIGHT) {
+      // Reset to hardware-style split default for this lane.
+      const int ch = module->pattern.activeChannel;
+      module->setSend(ch, 0, ch < 4 ? 0.8f : 0.f);
+      module->setSend(ch, 1, ch >= 4 ? 0.8f : 0.f);
+      e.consume(this);
+      return;
+    }
+    if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+    APP->event->setDraggedWidget(this, GLFW_MOUSE_BUTTON_LEFT);
+    e.consume(this);
+  }
+
+  void onDragMove(const event::DragMove& e) override {
+    if (!module) return;
+    const int ch = module->pattern.activeChannel;
+    const float delta = -e.mouseDelta.y * 0.006f;
+    module->setSend(ch, which, module->getSend(ch, which) + delta);
+    e.consume(this);
+  }
+
+  void draw(const DrawArgs& args) override {
+    const int ch = module ? module->pattern.activeChannel : 0;
+    float value = 0.f;
+    if (module) value = module->getSend(ch, which);
+    else value = (which == 0) ? 0.8f : 0.f;
+    const float w = box.size.x;
+    const float h = box.size.y;
+
+    drawText(args.vg, w / mm(1.f) * 0.5f, 1.7f, which == 0 ? "SEND 1" : "SEND 2", 5.8f,
+             which == 0 ? kAccent : kAudio, NVG_ALIGN_CENTER);
+
+    const float cx = w * 0.5f;
+    const float cy = h * 0.50f;
+    const float radius = mm(2.7f);
+    nvgBeginPath(args.vg);
+    nvgCircle(args.vg, cx, cy, radius);
+    nvgFillColor(args.vg, nvgRGBA(7, 9, 11, 255));
+    nvgFill(args.vg);
+    nvgStrokeColor(args.vg, kLine);
+    nvgStrokeWidth(args.vg, 1.2f);
+    nvgStroke(args.vg);
+
+    // Arc value ring.
+    const float a0 = -2.35619f;  // -135 deg
+    const float a1 = a0 + 4.71239f * value;
+    nvgBeginPath(args.vg);
+    nvgArc(args.vg, cx, cy, radius - mm(0.55f), a0, a1, NVG_CW);
+    nvgStrokeColor(args.vg, which == 0 ? kAccent : kAudio);
+    nvgStrokeWidth(args.vg, 2.2f);
+    nvgStroke(args.vg);
+
+    // Pointer.
+    nvgBeginPath(args.vg);
+    nvgCircle(args.vg, cx, cy, mm(0.8f));
+    nvgFillColor(args.vg, kInk);
+    nvgFill(args.vg);
+    const float ang = a0 + 4.71239f * value;
+    nvgBeginPath(args.vg);
+    nvgMoveTo(args.vg, cx + std::cos(ang) * mm(0.8f), cy + std::sin(ang) * mm(0.8f));
+    nvgLineTo(args.vg, cx + std::cos(ang) * (radius - mm(0.7f)),
+              cy + std::sin(ang) * (radius - mm(0.7f)));
+    nvgStrokeColor(args.vg, kInk);
+    nvgStrokeWidth(args.vg, 1.5f);
+    nvgStroke(args.vg);
+
+    drawText(args.vg, w / mm(1.f) * 0.5f, h / mm(1.f) - 1.8f,
+             string::f("%d%%", (int)std::lround(value * 100.f)), 6.2f, kInk, NVG_ALIGN_CENTER);
+  }
+};
+
+struct OutputMeter : Widget {
+  CavianLaneShift* module = nullptr;
+
+  void draw(const DrawArgs& args) override {
+    const float wMm = box.size.x / mm(1.f);
+    const float labelW = 8.2f;
+    const float barX = mm(labelW);
+    const float barW = box.size.x - barX - mm(0.6f);
+    const float rowY[2] = {2.2f, 6.0f};
+
+    auto row = [&](int i, const char* label, float level, NVGcolor color) {
+      drawText(args.vg, 0.8f, rowY[i], label, 5.2f, kMuted, NVG_ALIGN_LEFT);
+      const float yPx = mm(rowY[i]);
+      const float barH = mm(1.8f);
+      nvgBeginPath(args.vg);
+      nvgRoundedRect(args.vg, barX, yPx - barH * 0.5f, barW, barH, 1.2f);
+      nvgFillColor(args.vg, nvgRGBA(14, 18, 22, 255));
+      nvgFill(args.vg);
+      const float fillW = barW * clamp(std::sqrt(level) * 1.25f, 0.f, 1.f);
+      if (fillW > 0.5f) {
+        nvgBeginPath(args.vg);
+        nvgRoundedRect(args.vg, barX, yPx - barH * 0.5f, fillW, barH, 1.2f);
+        nvgFillColor(args.vg, color);
+        nvgFill(args.vg);
+      }
+    };
+    row(0, "OUT 1", module ? module->meterL : 0.f, kAccent);
+    row(1, "OUT 2", module ? module->meterR : 0.f, kAudio);
+    (void)wMm;
   }
 };
 
@@ -585,56 +1146,113 @@ struct CavianLaneShiftWidget : ModuleWidget {
     setModule(module);
     setPanel(createPanel(asset::plugin(pluginInstance, "res/CavianLaneShift.svg")));
 
-    // Main 8x8 grid (rows = lanes/channels, columns = steps).
+    PanelLabels* labels = new PanelLabels();
+    labels->box.pos = Vec(0, 0);
+    labels->box.size = box.size;
+    addChild(labels);
+
+    // 8x8 sequencer grid.
     StepGrid* grid = new StepGrid();
     grid->module = module;
-    grid->box.pos = mm2px(Vec(6.f, 20.f));
-    grid->box.size = mm2px(Vec(82.f, 80.f));
+    grid->box.pos = mmv(kGridX, kGridY);
+    grid->box.size = Vec(mm(kCell * kSteps), mm(kCell * kSteps));
     addChild(grid);
 
-    const float cell = mm2px(kGridMm);
-    const float gridX = mm2px(kGridXmm);
-    const float gridY = mm2px(kGridYmm);
+    const float cell = mm(kCell);
     for (int r = 0; r < kAudioChannels; r++) {
+      LaneGutter* gutter = new LaneGutter();
+      gutter->module = module;
+      gutter->lane = r;
+      gutter->box.pos = mmv(kGutterX, kGridY + r * kCell);
+      gutter->box.size = Vec(mm(12.4f), mm(kCell));
+      addChild(gutter);
+
       for (int s = 0; s < kSteps; s++) {
         StepCell* hit = new StepCell();
         hit->module = module;
         hit->row = r;
         hit->col = s;
-        hit->box.pos = Vec(gridX + s * cell, gridY + r * cell);
+        hit->box.pos = Vec(s * cell, r * cell);
         hit->box.size = Vec(cell, cell);
         grid->addChild(hit);
       }
     }
 
-    // Top controls.
-    addParam(createParamCentered<RoundBigBlackKnob>(mm2px(Vec(104.f, 35.f)), module, CavianLaneShift::BPM_PARAM));
-    addParam(createParamCentered<TL1105>(mm2px(Vec(130.f, 35.f)), module, CavianLaneShift::RUN_PARAM));
-    addChild(createLightCentered<SmallLight<GreenLight>>(mm2px(Vec(145.f, 35.f)), module, CavianLaneShift::RUN_LIGHT));
+    MainStatus* status = new MainStatus();
+    status->module = module;
+    status->box.pos = mmv(kStatusX, kStatusY);
+    status->box.size = Vec(mm(kStatusW), mm(kStatusH));
+    addChild(status);
 
-    addParam(createParamCentered<RoundBlackSnapKnob>(mm2px(Vec(103.f, 58.f)), module, CavianLaneShift::GROUP_PARAM));
-    addParam(createParamCentered<RoundBlackSnapKnob>(mm2px(Vec(126.f, 58.f)), module, CavianLaneShift::PRESET_PARAM));
-    addParam(createParamCentered<RoundBlackSnapKnob>(mm2px(Vec(149.f, 58.f)), module, CavianLaneShift::CHANNEL_PARAM));
+    // Header: BPM, run, navigation.
+    addParam(createParamCentered<RoundBigBlackKnob>(mmv(58.f, 11.6f), module, CavianLaneShift::BPM_PARAM));
+    addParam(createParamCentered<TL1105>(mmv(72.f, 11.6f), module, CavianLaneShift::RUN_PARAM));
+    addChild(createLightCentered<SmallLight<GreenLight>>(mmv(78.f, 11.6f), module, CavianLaneShift::RUN_LIGHT));
 
-    LaneShiftDisplay* display = new LaneShiftDisplay();
-    display->module = module;
-    display->box.pos = mm2px(Vec(93.5f, 71.f));
-    display->box.size = mm2px(Vec(72.5f, 24.f));
-    addChild(display);
+    addParam(createParamCentered<RoundBlackSnapKnob>(mmv(88.f, 11.6f), module, CavianLaneShift::GROUP_PARAM));
+    addParam(createParamCentered<RoundBlackSnapKnob>(mmv(100.f, 11.6f), module, CavianLaneShift::PRESET_PARAM));
+    addParam(createParamCentered<RoundBlackSnapKnob>(mmv(112.f, 11.6f), module, CavianLaneShift::CHANNEL_PARAM));
 
-    // Inputs: reset and clock.
-    addInput(createInputCentered<PJ301MPort>(mm2px(Vec(11.f, 114.f)), module, CavianLaneShift::RESET_INPUT));
-    addInput(createInputCentered<PJ301MPort>(mm2px(Vec(22.5f, 114.f)), module, CavianLaneShift::CLK_INPUT));
+    // Lane editor.
+    VoiceButton* voice = new VoiceButton();
+    voice->module = module;
+    voice->box.pos = mmv(kVoiceX, kVoiceY);
+    voice->box.size = Vec(mm(kVoiceW), mm(kVoiceH));
+    addChild(voice);
 
-    // Outputs: clock, reset, 8 gates, stereo audio.
-    addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(34.f, 114.f)), module, CavianLaneShift::CLOCK_OUTPUT));
-    addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(45.5f, 114.f)), module, CavianLaneShift::RESET_OUTPUT));
+    LaneActionButton* mute = new LaneActionButton();
+    mute->module = module;
+    mute->kind = 0;
+    mute->box.pos = mmv(kMuteX, kBtnY);
+    mute->box.size = Vec(mm(kBtnW), mm(kBtnH));
+    addChild(mute);
+
+    LaneActionButton* audition = new LaneActionButton();
+    audition->module = module;
+    audition->kind = 1;
+    audition->box.pos = mmv(kAuditionX, kBtnY);
+    audition->box.size = Vec(mm(kBtnW), mm(kBtnH));
+    addChild(audition);
+
+    PitchStrip* notes = new PitchStrip();
+    notes->module = module;
+    notes->box.pos = mmv(kNoteX, kNoteY);
+    notes->box.size = Vec(mm(kNoteW), mm(kNoteH));
+    addChild(notes);
+
+    SendKnob* send1 = new SendKnob();
+    send1->module = module;
+    send1->which = 0;
+    send1->box.pos = mmv(kSend1X, kSendY);
+    send1->box.size = Vec(mm(kSendW), mm(kSendH));
+    addChild(send1);
+
+    SendKnob* send2 = new SendKnob();
+    send2->module = module;
+    send2->which = 1;
+    send2->box.pos = mmv(kSend2X, kSendY);
+    send2->box.size = Vec(mm(kSendW), mm(kSendH));
+    addChild(send2);
+
+    OutputMeter* meter = new OutputMeter();
+    meter->module = module;
+    meter->box.pos = mmv(kMeterX, kMeterY);
+    meter->box.size = Vec(mm(kMeterW), mm(kMeterH));
+    addChild(meter);
+
+    // Patch bay: row 1 (inputs + clock/reset + audio outs).
+    addInput(createInputCentered<PJ301MPort>(mmv(11.f, 108.f), module, CavianLaneShift::CLK_INPUT));
+    addInput(createInputCentered<PJ301MPort>(mmv(31.f, 108.f), module, CavianLaneShift::RESET_INPUT));
+    addOutput(createOutputCentered<PJ301MPort>(mmv(51.f, 108.f), module, CavianLaneShift::CLOCK_OUTPUT));
+    addOutput(createOutputCentered<PJ301MPort>(mmv(71.f, 108.f), module, CavianLaneShift::RESET_OUTPUT));
+    addOutput(createOutputCentered<PJ301MPort>(mmv(91.f, 108.f), module, CavianLaneShift::OUT1_OUTPUT));
+    addOutput(createOutputCentered<PJ301MPort>(mmv(111.f, 108.f), module, CavianLaneShift::OUT2_OUTPUT));
+
+    // Patch bay: row 2 (8 gate/trigger outputs).
     for (int i = 0; i < kAudioChannels; i++) {
       addOutput(createOutputCentered<PJ301MPort>(
-          mm2px(Vec(57.f + i * 11.5f, 114.f)), module, CavianLaneShift::GATE_OUTPUTS + i));
+          mmv(11.f + i * 14.f, 121.2f), module, CavianLaneShift::GATE_OUTPUTS + i));
     }
-    addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(149.f, 114.f)), module, CavianLaneShift::AUDIO_L_OUTPUT));
-    addOutput(createOutputCentered<PJ301MPort>(mm2px(Vec(160.5f, 114.f)), module, CavianLaneShift::AUDIO_R_OUTPUT));
 
     // Screws.
     addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, 0)));
@@ -673,24 +1291,26 @@ struct CavianLaneShiftWidget : ModuleWidget {
     }));
 
     menu->addChild(new MenuSeparator());
-
     menu->addChild(createMenuItem("Clear current pattern", "", [=]() {
       memset(module->pattern.cave[module->pattern.activeGroup][module->pattern.activePreset], 0,
              sizeof(module->pattern.cave[0][0]));
     }));
-
     menu->addChild(createMenuItem("Randomize current pattern (25%)", "", [=]() {
       auto& cave = module->pattern.cave[module->pattern.activeGroup][module->pattern.activePreset];
       for (int c = 0; c < kChannels; c++)
         for (int s = 0; s < kSteps; s++)
           cave[c][s] = (random::uniform() < 0.25f) ? kStepTrigger : kStepOff;
     }));
-
     menu->addChild(createMenuItem("Randomize current pattern (50%)", "", [=]() {
       auto& cave = module->pattern.cave[module->pattern.activeGroup][module->pattern.activePreset];
       for (int c = 0; c < kChannels; c++)
         for (int s = 0; s < kSteps; s++)
           cave[c][s] = (random::uniform() < 0.50f) ? kStepTrigger : kStepOff;
+    }));
+    menu->addChild(createMenuItem("Reset current lane sends", "", [=]() {
+      const int ch = module->pattern.activeChannel;
+      module->setSend(ch, 0, ch < 4 ? 0.8f : 0.f);
+      module->setSend(ch, 1, ch >= 4 ? 0.8f : 0.f);
     }));
 
     menu->addChild(new MenuSeparator());

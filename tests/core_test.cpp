@@ -207,6 +207,45 @@ void testLoopProgression() {
   printf("loop progression: OK\n");
 }
 
+void testSendRouting() {
+  HostAudioConfig cfg = defaultHostAudioConfig();
+  assert(cfg.send1[0] > 0.79f && cfg.send2[0] == 0.f);
+  assert(cfg.send1[4] == 0.f && cfg.send2[4] > 0.79f);
+
+  uint8_t values[8] = {kStepTrigger, 0, 0, 0, 0, 0, 0, 0};
+  uint8_t unmuted[8] = {1, 1, 1, 1, 1, 1, 1, 1};
+
+  AudioEngine leftOnly;
+  leftOnly.setSampleRate(48000);
+  cfg.enabled = true;
+  cfg.soundOn = true;
+  for (int c = 0; c < 8; c++) { cfg.send1[c] = (c == 0) ? 1.f : 0.f; cfg.send2[c] = 0.f; }
+  leftOnly.triggerOne(0, 0, false, 60, AudioVoice::Kick);
+  std::vector<int16_t> buf(512 * 2);
+  for (int b = 0; b < 4; b++) leftOnly.render(buf.data(), 128, cfg);
+  int peakL = 0, peakR = 0;
+  for (int i = 0; i < 512; i++) {
+    peakL = std::max(peakL, std::abs((int)buf[i * 2]));
+    peakR = std::max(peakR, std::abs((int)buf[i * 2 + 1]));
+  }
+  assert(peakL > 100 && peakR == 0);
+
+  AudioEngine rightOnly;
+  rightOnly.setSampleRate(48000);
+  for (int c = 0; c < 8; c++) { cfg.send1[c] = 0.f; cfg.send2[c] = (c == 0) ? 1.f : 0.f; }
+  rightOnly.triggerOne(0, 0, false, 60, AudioVoice::Kick);
+  std::fill(buf.begin(), buf.end(), 0);
+  for (int b = 0; b < 4; b++) rightOnly.render(buf.data(), 128, cfg);
+  peakL = peakR = 0;
+  for (int i = 0; i < 512; i++) {
+    peakL = std::max(peakL, std::abs((int)buf[i * 2]));
+    peakR = std::max(peakR, std::abs((int)buf[i * 2 + 1]));
+  }
+  assert(peakL == 0 && peakR > 100);
+  (void)values; (void)unmuted;
+  printf("audio send routing: OK (L=%d, R=%d)\n", peakL, peakR);
+}
+
 void testAudioEngine() {
   AudioEngine engine;
   engine.setSampleRate(48000);
@@ -255,6 +294,7 @@ int main() {
   testLegacyFixture();
   testStepCycle();
   testLoopProgression();
+  testSendRouting();
   testAudioEngine();
   printf("cavian laneshift core tests: OK\n");
   return 0;

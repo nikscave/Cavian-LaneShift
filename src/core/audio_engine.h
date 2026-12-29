@@ -58,7 +58,11 @@ struct HostAudioConfig {
   bool enabled = false;     // hosted engine has been configured by the UI
   bool soundOn = true;      // output deck: sound bus enabled
   bool gatesOn = true;      // output deck: 74HC595 gate outputs enabled
-  bool stereoBus = false;   // false = Studio split buses (CH1-4 L, CH5-8 R), true = stereo master
+  bool stereoBus = false;   // legacy flag; kept for API compatibility
+  // Per-lane send levels to two output buses (Out 1 / Out 2), 0..1.
+  // Defaults mirror the hardware split: CH1-4 -> Out 1, CH5-8 -> Out 2.
+  float send1[kAudioChannels] = {};
+  float send2[kAudioChannels] = {};
   AudioVoice voices[kAudioChannels];
   uint8_t notes[kAudioChannels][kAudioSteps];
   char sampleId[24] = {};   // active LittleFS custom sample id (empty = none)
