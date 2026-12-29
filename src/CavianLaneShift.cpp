@@ -873,7 +873,7 @@ struct VoiceButton : Widget {
         for (int i = lo; i <= hi; i++) {
           const AudioVoice v = (AudioVoice)i;
           const bool current = (m->audioConfig.voices[lane] == v);
-          sub->addChild(createMenuItem(voiceDisplayName(v), current ? "✓" : "", [=]() {
+          sub->addChild(createMenuItem(voiceDisplayName(v), current ? "*" : "", [=]() {
             m->audioConfig.voices[lane] = v;
           }));
         }
@@ -906,7 +906,17 @@ struct VoiceButton : Widget {
     nvgFontSize(args.vg, 10.5f);
     nvgTextAlign(args.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
     nvgText(args.vg, 5.f, h * 0.5f, label.c_str(), nullptr);
-    drawText(args.vg, w / mm(1.f) - 2.2f, h / mm(1.f) * 0.5f, "▾", 9.f, kAccent, NVG_ALIGN_RIGHT);
+
+    // Chevron (drawn as paths; avoids relying on a Unicode glyph in Rack's UI font).
+    const float ax = w - mm(2.3f);
+    const float ay = h * 0.5f - mm(0.5f);
+    nvgBeginPath(args.vg);
+    nvgMoveTo(args.vg, ax - mm(0.9f), ay - mm(0.45f));
+    nvgLineTo(args.vg, ax, ay + mm(0.55f));
+    nvgLineTo(args.vg, ax + mm(0.9f), ay - mm(0.45f));
+    nvgStrokeColor(args.vg, kAccent);
+    nvgStrokeWidth(args.vg, 1.5f);
+    nvgStroke(args.vg);
   }
 };
 
