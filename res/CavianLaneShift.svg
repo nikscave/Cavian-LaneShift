@@ -30,33 +30,33 @@
 <rect x="51.0" y="99.4" width="92.0" height="0.7" rx="0.35" fill="#ffae3d" opacity="0.75"/>
 <rect x="142.5" y="99.4" width="23.5" height="0.7" rx="0.35" fill="#66b3ff" opacity="0.85"/>
 <rect x="5.5" y="99.4" width="45.0" height="0.7" rx="0.35" fill="#d7f24a" opacity="0.55"/>
-<text x="11.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#9aa3aa" text-anchor="middle">RESET IN</text>
+<text x="11.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#9aa3aa" text-anchor="middle">RESET IN</text>
 <circle cx="11.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="22.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#9aa3aa" text-anchor="middle">CLK IN</text>
+<text x="22.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#9aa3aa" text-anchor="middle">CLK IN</text>
 <circle cx="22.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="34.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#9aa3aa" text-anchor="middle">CLK OUT</text>
+<text x="34.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#9aa3aa" text-anchor="middle">CLK OUT</text>
 <circle cx="34.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="45.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#9aa3aa" text-anchor="middle">RESET OUT</text>
+<text x="45.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#9aa3aa" text-anchor="middle">RESET OUT</text>
 <circle cx="45.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="57.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 1</text>
+<text x="57.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 1</text>
 <circle cx="57.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="68.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 2</text>
+<text x="68.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 2</text>
 <circle cx="68.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="80.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 3</text>
+<text x="80.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 3</text>
 <circle cx="80.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="91.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 4</text>
+<text x="91.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 4</text>
 <circle cx="91.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="103.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 5</text>
+<text x="103.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 5</text>
 <circle cx="103.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="114.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 6</text>
+<text x="114.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 6</text>
 <circle cx="114.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="126.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 7</text>
+<text x="126.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 7</text>
 <circle cx="126.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="137.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#ffae3d" text-anchor="middle">GATE 8</text>
+<text x="137.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#ffae3d" text-anchor="middle">GATE 8</text>
 <circle cx="137.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="149.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#66b3ff" text-anchor="middle">AUDIO L</text>
+<text x="149.0" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#66b3ff" text-anchor="middle">AUDIO L</text>
 <circle cx="149.0" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
-<text x="160.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.95" font-weight="600" letter-spacing="0.06em" fill="#66b3ff" text-anchor="middle">AUDIO R</text>
+<text x="160.5" y="103.6" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.72" font-weight="600" letter-spacing="0.02em" fill="#66b3ff" text-anchor="middle">AUDIO R</text>
 <circle cx="160.5" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>
 <text x="8" y="125.2" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.8" font-weight="600" letter-spacing="0.08em" fill="#5f6972" text-anchor="start">8 LANES  ·  8 STEPS  ·  8 BANKS  ·  STANDALONE + ESP32</text>
 <text x="165" y="125.2" font-family="DejaVu Sans, Barlow, sans-serif" font-size="1.8" font-weight="600" letter-spacing="0.08em" fill="#5f6972" text-anchor="end">GPL-3.0  ·  VCV RACK</text>

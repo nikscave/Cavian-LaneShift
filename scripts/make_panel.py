@@ -68,7 +68,7 @@ for name, x in labels:
         color = "#ffae3d"
     elif name.startswith("AUDIO"):
         color = "#66b3ff"
-    parts.append(text(x, 103.6, name, size=1.95, fill=color))
+    parts.append(text(x, 103.6, name, size=1.72, fill=color, spacing="0.02em"))
     parts.append(f'<circle cx="{x}" cy="114" r="4.7" fill="none" stroke="#1a2025" stroke-width="0.3"/>')
 
 # footer brand line
