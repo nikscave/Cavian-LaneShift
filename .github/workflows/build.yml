@@ -64,7 +64,16 @@ jobs:
           curl -fL -H "User-Agent: GitHubActions" \
             https://vcvrack.com/downloads/Rack-SDK-2.6.6-${{ matrix.platform }}.zip \
             -o sdk.zip
-          unzip sdk.zip
+
+      - name: Extract Rack SDK (Windows)
+        if: matrix.platform == 'win-x64'
+        shell: bash
+        run: python -m zipfile -e sdk.zip .
+
+      - name: Extract Rack SDK (Mac/Linux)
+        if: matrix.platform != 'win-x64'
+        shell: bash
+        run: unzip sdk.zip
 
       - name: Build plugin (Windows)
         if: matrix.platform == 'win-x64'
