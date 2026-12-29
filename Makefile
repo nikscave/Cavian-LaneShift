@@ -1,7 +1,6 @@
 RACK_DIR ?= $(RACK_SDK_DIR)
 
 FLAGS += -Isrc -Isrc/core
-CXXFLAGS += -std=c++17
 SOURCES += $(wildcard src/*.cpp src/core/*.cpp)
 DISTRIBUTABLES += res
 

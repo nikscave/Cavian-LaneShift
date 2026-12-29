@@ -16,7 +16,7 @@
       "slug": "CavianLaneShift",
       "name": "LaneShift",
       "description": "8-lane, 8-step polymetric sequencer and synth with 8 banks, 8 patterns, 8 gate outputs, master clock, reset, stereo audio, and standalone or ESP32-synced pattern library",
-      "tags": ["Sequencer", "Clock", "Synth", "Drum"]
+      "tags": ["Sequencer", "Clock"]
     }
   ]
 }
