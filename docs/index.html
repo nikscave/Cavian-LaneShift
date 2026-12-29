@@ -428,7 +428,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   }
 
   /* ---------- static panel labels ---------- */
-  addLabel('CAVIAN', 6.5, 5.2, 13, '', 'left');
+  addLabel('CAVIAN', 10.5, 5.2, 13, '', 'left');
   addLabel('LANESHIFT', 27.5, 5.2, 13, 'accent', 'left');
   addLabel('YOURMODULESMAYVARY', 109.0, 3.8, 5.6, '', 'right');
   addLabel('@yourmodulesmayvary', 109.0, 6.5, 5.0, 'dim', 'right');
@@ -444,7 +444,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   const ROW1 = [['CLK IN', 11], ['RESET IN', 31], ['CLK OUT', 51], ['RESET OUT', 71], ['OUT 1', 91], ['OUT 2', 111]];
   const ROW1_Y = 108.0, ROW2_Y = 121.2;
   ROW1.forEach(([t, x], i) => addLabel(t, x, 101.8, 5.6, i >= 4 ? 'audio' : ''));
-  const GATE_X = Array.from({ length: 8 }, (_, i) => 11 + i * 14);
+  const GATE_X = Array.from({ length: 8 }, (_, i) => 12 + i * 13.6);
   GATE_X.forEach((x, i) => addLabel('GATE ' + (i + 1), x, 114.6, 5.0, 'gate'));
 
   /* ---------- jacks & screws ---------- */

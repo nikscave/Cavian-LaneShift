@@ -13,7 +13,7 @@ OUT = Path(__file__).resolve().parent.parent / "res" / "CavianLaneShift.svg"
 ROW1_Y = 108.0
 ROW2_Y = 121.2
 ROW1_X = [11.0, 31.0, 51.0, 71.0, 91.0, 111.0]      # clk in, reset in, clk out, reset out, out 1, out 2
-ROW2_X = [11.0 + 14.0 * i for i in range(8)]        # gate 1 .. gate 8
+ROW2_X = [12.0 + 13.6 * i for i in range(8)]        # gate 1 .. gate 8
 
 parts = [f'''<?xml version="1.0" encoding="UTF-8"?>
 <svg xmlns="http://www.w3.org/2000/svg" width="{W}mm" height="{H}mm" viewBox="0 0 {W} {H}">

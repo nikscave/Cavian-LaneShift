@@ -615,7 +615,7 @@ struct CavianLaneShift : Module {
 struct PanelLabels : Widget {
   void draw(const DrawArgs& args) override {
     // Title and brand.
-    drawText(args.vg, 6.5f, 5.2f, "CAVIAN", 13.f, kInk, NVG_ALIGN_LEFT);
+    drawText(args.vg, 10.5f, 5.2f, "CAVIAN", 13.f, kInk, NVG_ALIGN_LEFT);
     drawText(args.vg, 27.5f, 5.2f, "LANESHIFT", 13.f, kAccent, NVG_ALIGN_LEFT);
     drawText(args.vg, 109.0f, 3.8f, "YOURMODULESMAYVARY", 5.6f, kMuted, NVG_ALIGN_RIGHT);
     drawText(args.vg, 109.0f, 6.5f, "@yourmodulesmayvary", 5.0f, kDim, NVG_ALIGN_RIGHT);
@@ -643,7 +643,7 @@ struct PanelLabels : Widget {
       drawText(args.vg, kRow1X[i], 101.8f, kRow1[i], 5.6f, c, NVG_ALIGN_CENTER);
     }
     for (int i = 0; i < 8; i++) {
-      drawText(args.vg, 11.0f + 14.0f * i, 114.6f, string::f("GATE %d", i + 1), 5.0f, kGate,
+      drawText(args.vg, 12.0f + 13.6f * i, 114.6f, string::f("GATE %d", i + 1), 5.0f, kGate,
                NVG_ALIGN_CENTER);
     }
   }
@@ -1251,7 +1251,7 @@ struct CavianLaneShiftWidget : ModuleWidget {
     // Patch bay: row 2 (8 gate/trigger outputs).
     for (int i = 0; i < kAudioChannels; i++) {
       addOutput(createOutputCentered<PJ301MPort>(
-          mmv(11.f + i * 14.f, 121.2f), module, CavianLaneShift::GATE_OUTPUTS + i));
+          mmv(12.f + i * 13.6f, 121.2f), module, CavianLaneShift::GATE_OUTPUTS + i));
     }
 
     // Screws.
