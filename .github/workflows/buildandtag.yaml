@@ -25,6 +25,8 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          ref: ${{ github.event.inputs.tag_name }}
 
       - name: Set up MSYS2 (Windows)
         if: matrix.platform == 'win-x64'
@@ -35,6 +37,7 @@ jobs:
           install: >-
             base-devel
             mingw-w64-x86_64-toolchain
+            mingw-w64-x86_64-zstd
             jq
 
       - name: Set up dependencies (Linux)

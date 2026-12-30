@@ -81,24 +81,25 @@ bool readSparseFixed5(Reader& r, uint16_t count, uint8_t* gridFlat, int valueKin
 }
 
 bool readSections(Reader& r, Pattern& out, bool requireGroove) {
+  constexpr uint16_t kMaxCells = kGroups * kPresets * kChannels * kSteps;
   uint16_t caveCount = r.u16be();
-  if (!r.ok || caveCount > r.remaining() / 5) return false;
+  if (!r.ok || caveCount > kMaxCells || caveCount > r.remaining() / 5) return false;
   if (!readSparseFixed5(r, caveCount, &out.cave[0][0][0][0], 0)) return false;
 
   uint16_t swingCount = r.u16be();
-  if (!r.ok || swingCount > r.remaining() / 5) return false;
+  if (!r.ok || swingCount > kMaxCells || swingCount > r.remaining() / 5) return false;
   if (!readSparseFixed5(r, swingCount, (uint8_t*)&out.swing[0][0][0][0], 1)) return false;
 
   bool haveGroove = false;
   if (requireGroove || r.remaining() > 0) {
     uint16_t grooveCount = r.u16be();
-    if (!r.ok || grooveCount > r.remaining() / 5) return false;
+    if (!r.ok || grooveCount > kMaxCells || grooveCount > r.remaining() / 5) return false;
     if (!readSparseFixed5(r, grooveCount, (uint8_t*)&out.groove[0][0][0][0], 1)) return false;
     haveGroove = true;
   }
   if (haveGroove && (requireGroove || r.remaining() > 0)) {
     uint16_t disabledCount = r.u16be();
-    if (!r.ok || disabledCount > r.remaining() / 5) return false;
+    if (!r.ok || disabledCount > kMaxCells || disabledCount > r.remaining() / 5) return false;
     if (!readSparseFixed5(r, disabledCount, &out.grooveDisabled[0][0][0][0], 2)) return false;
   }
   // Optional family extension: groove channel enable records (4 bytes each).
@@ -315,7 +316,7 @@ size_t encodeCanonical(const Pattern& p, ByteSink& sink) {
 
 DecodeResult decodePattern(const uint8_t* data, size_t len, Pattern& out) {
   DecodeResult res;
-  if (!data || len == 0) return res;
+  if (!data || len == 0 || len > kMaxPatternFileBytes) return res;
 
   if (parseCanonical(data, len, out)) {
     res.ok = true;

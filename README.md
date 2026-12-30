@@ -4,7 +4,7 @@
 
 The ESP32 LaneShift module, reborn as a compact **24 HP** native VCV Rack module. Runs completely standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses — and shares patterns with the ESP32 and browser Studio.
 
-## Status: 2.2.0 — Bank · Pattern matrix, hardware L3 typography & custom jacks
+## Status: 2.2.1 — Bank · Pattern matrix, hardware L3 typography & custom jacks
 
 > VCV Rack requires a plugin's version major to match the Rack ABI major, so builds use `2.x` versioning.
 
@@ -16,7 +16,7 @@ The ESP32 LaneShift module, reborn as a compact **24 HP** native VCV Rack module
 - **8 banks × 8 patterns × 8 lanes × 8 steps** canonical `cavian-pattern-v2` model shared with the ESP32 firmware.
 - **Editable lane sounds**
   - click a lane in the gutter to select it;
-  - **VOICE** opens a grouped menu of all 35 voices + Custom Sample (Drums / Synth & Keys / FX / Custom);
+  - **VOICE** opens a grouped menu of all 35 voices (Drums / Synth & Keys / FX);
   - **MUTE** and **AUDITION** work directly from the panel;
   - **NOTE** strip gives eight vertical per-step pitch sliders (C2–C6, MIDI 36–84); click or drag to set the selected lane's note per step.
 - **Two independent output buses — OUT 1 / OUT 2**

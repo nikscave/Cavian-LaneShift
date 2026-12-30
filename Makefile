@@ -2,7 +2,7 @@ RACK_DIR ?= $(RACK_SDK_DIR)
 
 FLAGS += -Isrc -Isrc/core
 SOURCES += $(wildcard src/*.cpp src/core/*.cpp)
-DISTRIBUTABLES += res
+DISTRIBUTABLES += res LICENSE
 
 include $(RACK_DIR)/plugin.mk
 

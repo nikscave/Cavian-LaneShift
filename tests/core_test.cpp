@@ -138,10 +138,7 @@ bool readFixture(const char* path, std::vector<uint8_t>& out) {
 
 void testLegacyFixture() {
   std::vector<uint8_t> raw;
-  if (!readFixture("tests/fixtures/seq_999_legacy_v2.bin", raw)) {
-    printf("legacy fixture decode: SKIP (fixture missing)\n");
-    return;
-  }
+  assert(readFixture("tests/fixtures/seq_999_legacy_v2.bin", raw));
   Pattern legacy;
   const DecodeResult res = decodePattern(raw.data(), raw.size(), legacy);
   assert(res.ok);

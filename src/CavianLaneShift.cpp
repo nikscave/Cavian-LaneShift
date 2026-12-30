@@ -319,6 +319,9 @@ struct CavianLaneShift : Module {
     configLight(RUN_LIGHT, "Running");
 
     pattern.reset();
+    // VCV default: when Group loops is enabled, include all 8 banks (the
+    // shared hardware defaults only mark banks 1-2 to preserve legacy files).
+    for (int g = 0; g < kGroups; g++) pattern.groupLoops[g] = 1;
     for (int g = 0; g < kGroups; g++)
       for (int p = 0; p < kPresets; p++)
         for (int c = 0; c < kChannels; c++)
@@ -436,7 +439,7 @@ struct CavianLaneShift : Module {
         phase = 0.0;
         stepCount = 0;
       } else {
-        audioEngine.silence();
+        // Let audio release tails ring while stopped (render still runs).
         clearGates();
       }
     }
@@ -604,6 +607,7 @@ struct CavianLaneShift : Module {
         for (int c = 0; c < kChannels; c++)
           for (int s = 0; s < kSteps; s++) patternNotes[g][p][c][s] = 60;
 
+    bool notesLoaded = false;
     json_t* notesJ = json_object_get(rootJ, "notesHex");
     if (notesJ && json_is_string(notesJ)) {
       std::vector<uint8_t> bytes;
@@ -615,6 +619,33 @@ struct CavianLaneShift : Module {
             for (int c = 0; c < kChannels; c++)
               for (int s = 0; s < kSteps; s++)
                 patternNotes[g][p][c][s] = (uint8_t)clamp((int)bytes[ni++], kNoteMin, kNoteMax);
+        notesLoaded = true;
+      }
+    }
+
+    // v2.0/v2.1 patches saved an 8x8 "notes" array instead of notesHex.
+    // Migrate it by copying those lane notes into every bank/pattern.
+    if (!notesLoaded) {
+      json_t* legacy = json_object_get(rootJ, "notes");
+      if (legacy && json_is_array(legacy)) {
+        uint8_t legacyNotes[kChannels][kSteps];
+        for (int c = 0; c < kChannels; c++)
+          for (int s = 0; s < kSteps; s++) legacyNotes[c][s] = 60;
+        for (int c = 0; c < kAudioChannels; c++) {
+          json_t* row = json_array_get(legacy, c);
+          if (!row || !json_is_array(row)) continue;
+          for (int s = 0; s < kSteps; s++) {
+            json_t* v = json_array_get(row, s);
+            if (v && json_is_integer(v)) {
+              legacyNotes[c][s] = (uint8_t)clamp((int)json_integer_value(v), kNoteMin, kNoteMax);
+            }
+          }
+        }
+        for (int g = 0; g < kGroups; g++)
+          for (int p = 0; p < kPresets; p++)
+            for (int c = 0; c < kChannels; c++)
+              for (int s = 0; s < kSteps; s++)
+                patternNotes[g][p][c][s] = legacyNotes[c][s];
       }
     }
 
@@ -745,9 +776,9 @@ struct PatternSelector : Widget {
       }
     }
 
-    drawText(args.vg, Face::Mono, 5.9f, 1.6f, "BANK · PATTERN", 4.6f, kDim, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Mono, 5.9f, 1.6f, "BANK · PATTERN", 5.2f, kMuted, NVG_ALIGN_LEFT);
     drawText(args.vg, Face::Cond, 5.9f, hm * 0.67f, string::f("B%d · P%d", bank + 1, pat + 1),
-             11.5f, kInk, NVG_ALIGN_LEFT);
+             12.0f, kInk, NVG_ALIGN_LEFT);
 
     // Chevron.
     const float ax = mm(wm - 2.2f);
@@ -780,20 +811,20 @@ struct PanelLabels : Widget {
 
     drawText(args.vg, Face::Cond, 10.5f, 6.45f, "CAVIAN", 14.0f, kInk, NVG_ALIGN_LEFT);
     drawText(args.vg, Face::Cond, 28.6f, 6.45f, "LANESHIFT", 14.0f, kAccent, NVG_ALIGN_LEFT);
-    drawText(args.vg, Face::Mono, 109.0f, 3.6f, "YOURMODULESMAYVARY", 5.2f, kMuted, NVG_ALIGN_RIGHT);
-    drawText(args.vg, Face::Mono, 109.0f, 6.3f, "@yourmodulesmayvary", 4.7f, kDim, NVG_ALIGN_RIGHT);
+    drawText(args.vg, Face::Mono, 109.0f, 3.6f, "YOURMODULESMAYVARY", 5.6f, kMuted, NVG_ALIGN_RIGHT);
+    drawText(args.vg, Face::Mono, 109.0f, 6.3f, "@yourmodulesmayvary", 5.0f, kMuted, NVG_ALIGN_RIGHT);
 
     // Header control labels.
-    drawText(args.vg, Face::Cond, 58.0f, 18.4f, "BPM", 6.0f, kMuted, NVG_ALIGN_CENTER);
-    drawText(args.vg, Face::Cond, 75.2f, 18.4f, "RUN", 6.0f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, Face::Cond, 58.0f, 18.4f, "BPM", 6.5f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, Face::Cond, 75.2f, 18.4f, "RUN", 6.5f, kMuted, NVG_ALIGN_CENTER);
 
     // Sequencer header / step numbers.
-    drawText(args.vg, Face::Cond, 4.8f, 21.3f, "SEQ", 5.8f, kMuted, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 4.8f, 21.3f, "SEQ", 6.2f, kMuted, NVG_ALIGN_LEFT);
     for (int s = 0; s < kSteps; s++) {
       drawText(args.vg, Face::Mono, kGridX + (s + 0.5f) * kCell, 21.3f, std::to_string(s + 1),
-               4.8f, kDim, NVG_ALIGN_CENTER);
+               5.4f, kMuted, NVG_ALIGN_CENTER);
     }
-    drawText(args.vg, Face::Cond, 86.2f, 21.3f, "LANE EDIT", 5.8f, kMuted, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 86.2f, 21.3f, "LANE EDIT", 6.2f, kMuted, NVG_ALIGN_LEFT);
 
     // Hardware-style connected pill labels + color-coded jacks.
     static const char* kRow1[] = {"CLK IN", "RESET IN", "CLK OUT", "RESET OUT", "OUT 1", "OUT 2"};
@@ -802,13 +833,13 @@ struct PanelLabels : Widget {
     for (int i = 0; i < 6; i++) {
       NVGcolor border = kRow1Col[i];
       border.a = 0.75f;
-      drawPill(args.vg, kRow1X[i], 101.8f, 10.8f, 3.0f, kRow1[i], 6.0f, kRow1Col[i], border);
+      drawPill(args.vg, kRow1X[i], 101.8f, 11.2f, 3.0f, kRow1[i], 6.8f, kRow1Col[i], border);
     }
     for (int i = 0; i < 8; i++) {
       NVGcolor border = kGate;
       border.a = 0.78f;
-      drawPill(args.vg, 12.0f + 13.6f * i, 114.5f, 8.0f, 2.8f, string::f("GATE %d", i + 1),
-               5.2f, kGate, border);
+      drawPill(args.vg, 12.0f + 13.6f * i, 114.5f, 8.2f, 2.8f, string::f("GATE %d", i + 1),
+               6.0f, kGate, border);
     }
   }
 };
@@ -959,7 +990,7 @@ struct LaneGutter : Widget {
       nvgStroke(args.vg);
     }
 
-    drawText(args.vg, Face::Cond, 2.2f, h * 0.5f, string::f("CH%d", lane + 1), 9.5f,
+    drawText(args.vg, Face::Cond, 2.2f, h / mm(1.f) * 0.5f, string::f("CH%d", lane + 1), 9.5f,
              muted ? kDim : (active ? kAccent : kInk), NVG_ALIGN_LEFT);
 
     // Mute button.
@@ -1009,9 +1040,10 @@ struct MainStatus : Widget {
       line1 = "STOP  124 BPM  B1·P1  CH1";
       line2 = "STEP 1/8  C4  Kick  S1 80  S2 0";
     }
-    drawText(args.vg, Face::Mono, 1.6f, box.size.y * 0.30f, line1, 6.6f,
+    const float hmm = box.size.y / mm(1.f);
+    drawText(args.vg, Face::Mono, 1.6f, hmm * 0.30f, line1, 6.8f,
              running ? kAccent : kMuted, NVG_ALIGN_LEFT);
-    drawText(args.vg, Face::Mono, 1.6f, box.size.y * 0.72f, line2, 6.2f, kInk, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Mono, 1.6f, hmm * 0.72f, line2, 6.4f, kInk, NVG_ALIGN_LEFT);
   }
 };
 
@@ -1046,7 +1078,6 @@ struct VoiceButton : Widget {
     addGroup("Drums", 0, 17);
     addGroup("Synth / Keys / Bass", 18, 31);
     addGroup("FX", 32, 34);
-    addGroup("Custom", 35, 35);
   }
 
   void draw(const DrawArgs& args) override {
@@ -1448,6 +1479,9 @@ struct CavianLaneShiftWidget : ModuleWidget {
 
     menu->addChild(new MenuSeparator());
     menu->addChild(createMenuLabel("Cavian LaneShift · YourModulesMayVary"));
+    menu->addChild(createMenuLabel("Pads: click Off→Trig→Gate · drag paint · right-click clear"));
+    menu->addChild(createMenuLabel("Gutter: click lane to select · right edge/right-click mutes"));
+    menu->addChild(createMenuLabel("NOTE bars: drag ↑↓ · SEND: drag, right-click resets"));
 
     menu->addChild(createCheckMenuItem("Step click: trigger only", "", [=]() {
       return module->pattern.stepTypeMode == 0;
@@ -1464,6 +1498,15 @@ struct CavianLaneShiftWidget : ModuleWidget {
       return module->pattern.groupLoopsEnabled != 0;
     }, [=]() {
       module->pattern.groupLoopsEnabled ^= 1;
+    }));
+    menu->addChild(createSubmenuItem("Group loop members", "", [=](ui::Menu* sub) {
+      for (int b = 0; b < kGroups; b++) {
+        sub->addChild(createCheckMenuItem(string::f("Bank %d", b + 1), "", [=]() {
+          return module->pattern.groupLoops[b] != 0;
+        }, [=]() {
+          module->pattern.groupLoops[b] ^= 1;
+        }));
+      }
     }));
     menu->addChild(createCheckMenuItem("Preset loops", "", [=]() {
       return module->pattern.presetLoopsEnabled != 0;

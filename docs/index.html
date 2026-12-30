@@ -79,7 +79,7 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 
 .rack-col { position: sticky; top: 76px; }
 .rack-frame {
-  border: 1px solid var(--line); border-radius: 18px; overflow: hidden;
+  border: 1px solid var(--line); border-radius: 18px; overflow: visible;
   background: radial-gradient(600px 320px at 50% 0%, rgba(255,255,255,.055), transparent 70%), linear-gradient(180deg, #12171b, #090c0e);
   box-shadow: 0 30px 85px rgba(0,0,0,.62);
   padding: 0 16px 16px;
@@ -94,7 +94,7 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
   container-type: inline-size;
   background: #0b0e11 url("assets/CavianLaneShift.svg") center / 100% 100% no-repeat;
   border-radius: 3px; box-shadow: 0 0 0 1px rgba(255,255,255,.1), 0 18px 44px rgba(0,0,0,.55);
-  user-select: none; -webkit-user-select: none; touch-action: none;
+  user-select: none; -webkit-user-select: none; touch-action: manipulation;
 }
 .abs { position: absolute; }
 .plabel { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: .035em; line-height: 1; pointer-events: none; color: var(--muted); z-index: 3; }
@@ -202,7 +202,7 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 .pat-lbl { font-family: 'IBM Plex Mono', monospace; font-size: 1.25cqw; font-weight: 600; letter-spacing: .04em; color: var(--dim); line-height: 1; }
 .pat-val { font-family: 'Barlow Condensed', sans-serif; font-size: 2.85cqw; font-weight: 600; letter-spacing: .04em; color: var(--ink); line-height: 1; white-space: nowrap; }
 .pat-arrow { width: 1.2cqw; height: 1.2cqw; border-right: .32cqw solid var(--accent); border-bottom: .32cqw solid var(--accent); transform: rotate(45deg) translate(-.15cqw, -.15cqw); flex: none; }
-.pattern-pop { position: absolute; z-index: 45; left: 56%; top: 15%; width: min(62cqw, 250px); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; display: none; }
+.pattern-pop { position: absolute; z-index: 45; left: 50%; top: 14%; transform: translateX(-50%); width: min(80cqw, 300px); max-width: calc(100% - 2cqw); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; display: none; touch-action: auto; }
 .pattern-pop.open { display: block; }
 .pattern-pop .pp-head { display: flex; justify-content: space-between; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 1.2cqw; letter-spacing: .06em; margin-bottom: .7cqw; }
 .pattern-pop .pp-grid { display: grid; grid-template-columns: 3.2cqw repeat(8, 1fr); gap: .38cqw; align-items: center; }
@@ -212,10 +212,10 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 .pattern-pop .pp-cell.on { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 7px rgba(215,242,74,.45); }
 
 /* voice popover */
-.voice-pop { position: absolute; z-index: 40; left: 70%; top: 25%; width: min(76cqw, 270px); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; font-size: 1.8cqw; display: none; }
+.voice-pop { position: absolute; z-index: 40; right: 1%; top: 25%; width: min(76cqw, 270px); max-width: calc(100% - 2cqw); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; font-size: 1.8cqw; display: none; touch-action: auto; }
 .voice-pop.open { display: block; }
 .voice-pop .vp-head { display: flex; justify-content: space-between; align-items: center; color: var(--muted); font-weight: 700; font-size: 1.45cqw; letter-spacing: .08em; margin-bottom: .8cqw; }
-.voice-pop .vp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .45cqw; max-height: 34cqw; overflow: auto; padding-right: .4cqw; }
+.voice-pop .vp-grid { display: grid; grid-template-columns: 1fr 1fr; gap: .45cqw; max-height: 34cqw; overflow: auto; padding-right: .4cqw; touch-action: pan-y; -webkit-overflow-scrolling: touch; }
 .voice-pop button { text-align: left; padding: .55cqw .7cqw; border-radius: .55cqw; border: 1px solid transparent; background: transparent; color: var(--ink); font-size: 1.55cqw; cursor: pointer; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 .voice-pop button:hover { background: rgba(255,255,255,.06); }
 .voice-pop button.sel { border-color: rgba(215,242,74,.4); background: var(--accent-soft); color: var(--accent); }
@@ -285,13 +285,13 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.2 preview</div>
+      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.2.1 preview</div>
       <h1>Cavian LaneShift <span>24 HP. Every sound on the panel is yours to shape.</span></h1>
       <p class="lede">The compact standalone 8-lane sequencer and synth, rebuilt for VCV Rack with the LaneShift hardware panel’s L3 typography and graphics. Jump banks and patterns from the <b>BANK · PATTERN</b> matrix, edit each lane’s voice, mute, audition and per-step pitch, then route it into OUT 1 and OUT 2 with per-lane sends.</p>
       <ul class="checks">
         <li><b>LaneShift-native navigation</b> — no legacy Group/Preset knobs. The <b>BANK · PATTERN</b> pill shows <code>B1 · P1</code> with an 8×8 matrix icon and opens a Bank → Pattern menu (the preview opens a full 8×8 matrix).</li>
         <li><b>Hardware L3 flair</b> — Barlow Condensed labels, IBM Plex Mono telemetry, two-bar mark, connected pill labels, color-coded jack nuts, colored halo rings and the twin-trace lane-shift braid.</li>
-        <li><b>Editable lane sounds</b> — click any lane, choose one of 35 voices (Drums / Synth / FX / Custom), audition it, and draw notes per step.</li>
+        <li><b>Editable lane sounds</b> — click any lane, choose one of 35 voices (Drums / Synth &amp; Keys / FX), audition it, and draw notes per step.</li>
         <li><b>Real output control</b> — every lane has independent <b>SEND 1</b> and <b>SEND 2</b> levels into the two audio outputs; defaults follow the hardware split (CH1–4 → OUT 1, CH5–8 → OUT 2).</li>
         <li><b>Standalone + connected</b> — internal/external clock, 8 gates, master clock, reset, stereo buses and canonical ESP32-compatible patterns.</li>
       </ul>
@@ -392,7 +392,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     { id: 'brass', name: 'Brass', g: 'Synth' }, { id: 'choir', name: 'Choir', g: 'Synth' },
     { id: 'lead', name: 'Lead', g: 'Synth' }, { id: 'chord', name: 'Chord', g: 'Synth' },
     { id: 'riser', name: 'Riser', g: 'FX' }, { id: 'impact', name: 'Impact', g: 'FX' },
-    { id: 'downlift', name: 'Downlifter', g: 'FX' }, { id: 'sample', name: 'Custom Sample', g: 'Custom' }
+    { id: 'downlift', name: 'Downlifter', g: 'FX' }
   ];
   const VOICE_BY_ID = Object.fromEntries(VOICES.map(v => [v.id, v]));
   const NOTE_NAMES = ['C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'];
@@ -426,7 +426,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   ];
 
   const state = {
-    bpm: 124, running: false, step: 0, group: 0, preset: 0, channel: 0, noteEditStep: 0,
+    bpm: 120, running: false, step: 0, group: 0, preset: 0, channel: 0, noteEditStep: 0,
     stepMode: 1, timer: null, drag: null, pitchDrag: null, sendDrag: null,
     patterns: Array.from({ length: 8 }, () => Array.from({ length: 8 }, emptyPattern)),
     notes: Array.from({ length: 8 }, () => Array.from({ length: 8 }, () =>
@@ -481,20 +481,20 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   addTitleBar(10.6, 3.05, 3.7, 1.05, 'var(--ink)');
   addLabel('CAVIAN', 10.5, 6.45, 14, '', 'left');
   addLabel('LANESHIFT', 28.6, 6.45, 14, 'accent', 'left');
-  addLabel('YOURMODULESMAYVARY', 109.0, 3.6, 5.2, 'mono', 'right');
-  addLabel('@yourmodulesmayvary', 109.0, 6.3, 4.7, 'dim mono', 'right');
-  addLabel('BPM', 58, 18.4, 6.0);
-  addLabel('RUN', 75.2, 18.4, 6.0);
-  addLabel('SEQ', 4.8, 21.3, 5.8, 'dim', 'left');
-  for (let s = 0; s < 8; s++) addLabel(String(s + 1), GX + (s + 0.5) * CELL, 21.3, 4.8, 'dim mono');
-  addLabel('LANE EDIT', 86.2, 21.3, 5.8, 'dim', 'left');
+  addLabel('YOURMODULESMAYVARY', 109.0, 3.6, 5.6, 'mono', 'right');
+  addLabel('@yourmodulesmayvary', 109.0, 6.3, 5.0, 'dim mono', 'right');
+  addLabel('BPM', 58, 18.4, 6.5);
+  addLabel('RUN', 75.2, 18.4, 6.5);
+  addLabel('SEQ', 4.8, 21.3, 6.2, 'dim', 'left');
+  for (let s = 0; s < 8; s++) addLabel(String(s + 1), GX + (s + 0.5) * CELL, 21.3, 5.4, 'dim mono');
+  addLabel('LANE EDIT', 86.2, 21.3, 6.2, 'dim', 'left');
 
   const ROW1 = [['CLK IN', 11], ['RESET IN', 31], ['CLK OUT', 51], ['RESET OUT', 71], ['OUT 1', 91], ['OUT 2', 111]];
   const ROW1_Y = 108.0, ROW2_Y = 121.2;
   const ROW1_COL = ['#ff6b7a', '#f2e65a', '#4fe4ff', '#5fe07b', '#d7f24a', '#66b3ff'];
-  ROW1.forEach(([t, x], i) => addPortPill(t, x, 101.8, 10.8, 3.0, 6.0, ROW1_COL[i]));
+  ROW1.forEach(([t, x], i) => addPortPill(t, x, 101.8, 11.2, 3.0, 6.8, ROW1_COL[i]));
   const GATE_X = Array.from({ length: 8 }, (_, i) => 12 + i * 13.6);
-  GATE_X.forEach((x, i) => addPortPill('GATE ' + (i + 1), x, 114.5, 8.0, 2.8, 5.2, '#ffae3d'));
+  GATE_X.forEach((x, i) => addPortPill('GATE ' + (i + 1), x, 114.5, 8.2, 2.8, 6.0, '#ffae3d'));
 
   /* ---------- jacks & screws ---------- */
   const JACK_COLORS = [
@@ -719,7 +719,10 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     s.addEventListener('pointerup', end); s.addEventListener('pointercancel', end);
     s.addEventListener('contextmenu', (e) => {
       e.preventDefault();
-      set(which === 0 ? (state.channel < 4 ? 0.8 : 0) : (state.channel >= 4 ? 0.8 : 0));
+      const ch = state.channel;
+      state.send1[ch] = ch < 4 ? 0.8 : 0;
+      state.send2[ch] = ch >= 4 ? 0.8 : 0;
+      renderSends(); renderStatus();
     });
     s.addEventListener('wheel', (e) => { e.preventDefault(); const cur = which === 0 ? state.send1[state.channel] : state.send2[state.channel]; set(cur + (e.deltaY < 0 ? 0.02 : -0.02)); }, { passive: false });
     return s;
@@ -780,7 +783,6 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
       const ang = -135 + v * 270;
       const knob = node.querySelector('.sknob');
       knob.style.setProperty('--angle', ang + 'deg');
-      const arcrot = ang > 0 ? -45 : (ang < -90 ? 45 : 0);
       knob.style.setProperty('--arc', i === 0 ? 'var(--accent)' : 'var(--audio)');
     });
   }
@@ -802,8 +804,13 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   function tickMeters() {
     state.meter1 *= 0.90; state.meter2 *= 0.90;
     if (state.running) {
-      const active = cave()[state.channel][state.step];
-      if (active) { state.meter1 = Math.max(state.meter1, state.send1[state.channel]); state.meter2 = Math.max(state.meter2, state.send2[state.channel]); }
+      const p = cave();
+      for (let ch = 0; ch < 8; ch++) {
+        if (state.unmuted[ch] && p[ch][state.step]) {
+          state.meter1 = Math.max(state.meter1, state.send1[ch]);
+          state.meter2 = Math.max(state.meter2, state.send2[ch]);
+        }
+      }
     }
     renderMeters();
     requestAnimationFrame(tickMeters);
@@ -871,7 +878,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
 
   /* ---------- toolbar ---------- */
   document.getElementById('btnDemo').addEventListener('click', () => {
-    state.group = 0; state.preset = 0; state.channel = 0; state.bpm = 124;
+    state.group = 0; state.preset = 0; state.channel = 0; state.bpm = 120;
     state.patterns[0][0] = DEMO.map(r => r.slice());
     state.notes[0][0] = DEMO_NOTES.map(r => r.slice());
     state.unmuted = Array(8).fill(true);
