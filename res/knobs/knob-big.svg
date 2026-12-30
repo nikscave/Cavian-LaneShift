@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<svg xmlns="http://www.w3.org/2000/svg" width="32px" height="32px" viewBox="0 0 32 32">
+  <defs>
+    <radialGradient id="body" cx="34%" cy="26%" r="78%">
+      <stop offset="0" stop-color="#606a73"/>
+      <stop offset="0.28" stop-color="#343b42"/>
+      <stop offset="0.64" stop-color="#1a1f23"/>
+      <stop offset="0.92" stop-color="#0b0e10"/>
+      <stop offset="1" stop-color="#050607"/>
+    </radialGradient>
+    <radialGradient id="bezel" cx="35%" cy="28%" r="74%">
+      <stop offset="0" stop-color="#5f6972"/>
+      <stop offset="0.55" stop-color="#23292e"/>
+      <stop offset="1" stop-color="#090b0d"/>
+    </radialGradient>
+    <linearGradient id="ptr" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#f0ff9f"/>
+      <stop offset="1" stop-color="#d7f24a"/>
+    </linearGradient>
+  </defs>
+  <!-- shadow / bezel -->
+  <circle cx="16.00" cy="16.80" r="15.20" fill="#030405" opacity="0.55"/>
+  <circle cx="16.00" cy="16.00" r="14.56" fill="url(#bezel)" stroke="#75818b" stroke-opacity="0.55" stroke-width="0.55"/>
+  <!-- knob body -->
+  <circle cx="16.00" cy="16.00" r="12.96" fill="url(#body)" stroke="#080a0c" stroke-width="0.55"/>
+  <!-- brushed highlight -->
+  <path d="M 7.96 9.78 A 10.11 10.11 0 0 1 19.24 6.15" fill="none" stroke="#ffffff" stroke-opacity="0.24" stroke-width="0.7" stroke-linecap="round"/>
+  <!-- center cap -->
+  <circle cx="16.00" cy="16.00" r="9.60" fill="none" stroke="#0b0e10" stroke-width="0.6" opacity="0.7"/>
+  <!-- pointer -->
+  <line x1="16.00" y1="12.80" x2="16.00" y2="3.48" stroke="url(#ptr)" stroke-width="2.08" stroke-linecap="round"/>
+  <circle cx="16.00" cy="3.48" r="1.14" fill="#f0ff9f"/>
+  <!-- tick ring -->
+  <line x1="4.69" y1="4.69" x2="4.01" y2="4.01" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="7.22" y1="2.62" x2="6.70" y2="1.82" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="10.13" y1="1.12" x2="9.78" y2="0.22" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="13.28" y1="0.23" x2="13.12" y2="-0.71" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="16.55" y1="0.01" x2="16.58" y2="-0.95" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="19.79" y1="0.45" x2="20.02" y2="-0.48" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="22.87" y1="1.55" x2="23.28" y2="0.68" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="25.67" y1="3.25" x2="26.25" y2="2.49" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="28.06" y1="5.48" x2="28.78" y2="4.85" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="29.95" y1="8.16" x2="30.78" y2="7.69" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="31.25" y1="11.16" x2="32.17" y2="10.87" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="31.92" y1="14.36" x2="32.87" y2="14.27" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="31.92" y1="17.64" x2="32.87" y2="17.73" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="31.25" y1="20.84" x2="32.17" y2="21.13" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="29.95" y1="23.84" x2="30.78" y2="24.31" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="28.06" y1="26.52" x2="28.78" y2="27.15" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="25.67" y1="28.75" x2="26.25" y2="29.51" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="22.87" y1="30.45" x2="23.28" y2="31.32" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="19.79" y1="31.55" x2="20.02" y2="32.48" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="16.55" y1="31.99" x2="16.58" y2="32.95" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="13.28" y1="31.77" x2="13.12" y2="32.71" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="10.13" y1="30.88" x2="9.78" y2="31.78" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="7.22" y1="29.38" x2="6.70" y2="30.18" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+  <line x1="4.69" y1="27.31" x2="4.01" y2="27.99" stroke="#6c7780" stroke-opacity="0.55" stroke-width="0.45"/>
+</svg>

@@ -107,10 +107,12 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 .knob .dial { position: absolute; inset: 6%; border-radius: 50%; background: radial-gradient(circle at 33% 27%, #59626a 0%, #2f363c 34%, #15191c 68%, #07090a 100%); border: 1px solid #46505a; box-shadow: inset 0 1px 2px rgba(255,255,255,.16), inset 0 -4px 8px rgba(0,0,0,.55); transform: rotate(var(--angle, -135deg)); }
 .knob .dial::before { content: ""; position: absolute; left: 50%; top: 10%; width: 6.5%; height: 35%; min-width: 2px; transform: translateX(-50%); border-radius: 99px; background: #f0ede5; box-shadow: 0 0 4px rgba(255,255,255,.25); }
 .knob:hover .dial { border-color: #87939e; }
-.run-btn { position: absolute; transform: translate(-50%, -50%); width: 5.6%; aspect-ratio: 1; border-radius: 26%; border: 1px solid #4d5660; background: radial-gradient(circle at 35% 28%, #505a62, #242a30 55%, #101417 100%); box-shadow: 0 3px 7px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.18); cursor: pointer; z-index: 8; padding: 0; }
+.run-btn { position: absolute; transform: translate(-50%, -50%); width: 5.8%; aspect-ratio: 1; border-radius: 50%; border: 1px solid #6e7a85; background: radial-gradient(circle at 35% 28%, #4e5860, #20262b 55%, #0c1012 100%); box-shadow: 0 3px 7px rgba(0,0,0,.6), inset 0 1px 1px rgba(255,255,255,.18), inset 0 0 0 3px rgba(255,255,255,.035); cursor: pointer; z-index: 8; padding: 0; }
+.run-btn::before { content: ""; position: absolute; left: 53%; top: 50%; width: 30%; height: 34%; transform: translate(-50%, -50%); background: var(--accent); clip-path: polygon(10% 0, 100% 50%, 10% 100%); }
+.run-btn.on { border-color: var(--accent); background: radial-gradient(circle at 35% 28%, #d7f24a, #9fbb2b 52%, #2d3808 100%); box-shadow: 0 0 0 1px rgba(215,242,74,.35), 0 0 14px rgba(215,242,74,.35); }
+.run-btn.on::before { left: 50%; width: 28%; height: 28%; clip-path: none; border-radius: 1px; background: #131700; }
 .run-btn:hover { border-color: #8b97a2; }
 .run-btn:active { transform: translate(-50%, -50%) scale(.95); }
-.run-btn.on { box-shadow: 0 0 0 1px var(--accent), 0 0 14px rgba(215,242,74,.35); }
 .led { position: absolute; transform: translate(-50%, -50%); width: 1.9%; aspect-ratio: 1; border-radius: 50%; background: #273018; border: 1px solid #3d4a27; box-shadow: inset 0 1px 1px rgba(0,0,0,.6); z-index: 8; pointer-events: none; }
 .led.on { background: var(--accent); border-color: #f1ff9d; box-shadow: 0 0 9px rgba(215,242,74,.85), 0 0 20px rgba(215,242,74,.38); }
 
@@ -176,10 +178,13 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 .meter .mfill.m1 { background: var(--accent); }
 .meter .mfill.m2 { background: var(--audio); }
 
-.jack { position: absolute; transform: translate(-50%, -50%); width: 7.2%; aspect-ratio: 1; border-radius: 50%; background: radial-gradient(circle at 36% 28%, #e3e6e8 0%, #aeb5bb 19%, #69727a 43%, #2a3036 66%, #0c0f11 79%, #060708 100%); border: 1px solid #0a0c0e; box-shadow: 0 2px 5px rgba(0,0,0,.65), inset 0 0 0 1px rgba(255,255,255,.1); z-index: 3; pointer-events: none; }
-.jack::after { content: ""; position: absolute; inset: 28%; border-radius: 50%; background: radial-gradient(circle at 42% 38%, #050607 0%, #0b0d0f 55%, #1b2025 100%); box-shadow: inset 0 1px 2px rgba(255,255,255,.16); }
-.screw { position: absolute; width: 4.4%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #eef0f1, #aeb4b8 45%, #6c7378 75%, #30363a 100%); box-shadow: 0 1px 4px rgba(0,0,0,.65); z-index: 9; pointer-events: none; }
-.screw::after { content: ""; position: absolute; left: 50%; top: 50%; width: 58%; height: 14%; background: #4a5054; transform: translate(-50%, -50%) rotate(34deg); border-radius: 1px; }
+.jack { --jc: #b7bec5; --jch: #fbfcfd; --jcd: #1c2228; position: absolute; transform: translate(-50%, -50%); width: 6.65%; aspect-ratio: 1; border-radius: 50%; border: 1px solid var(--jcd); background:
+  radial-gradient(circle at 42% 38%, #040506 0 19%, #0b0d0f 25%, #1c2127 38%, transparent 39%),
+  radial-gradient(circle at 36% 28%, #fbfcfd 0 9%, #b7bec5 15%, #5a636c 25%, #252b31 33%, transparent 34%),
+  radial-gradient(circle at 34% 28%, var(--jch) 0%, var(--jc) 40%, var(--jcd) 80%, #050607 100%);
+  box-shadow: 0 2px 5px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.35); z-index: 3; pointer-events: none; }
+.screw { position: absolute; width: 4.4%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a9b1b8, #646d75 40%, #2d3339 78%, #111417 100%); border: 1px solid #0e1114; box-shadow: 0 1px 4px rgba(0,0,0,.7); z-index: 9; pointer-events: none; }
+.screw::after { content: ""; position: absolute; left: 50%; top: 50%; width: 58%; height: 14%; background: #121518; transform: translate(-50%, -50%) rotate(34deg); border-radius: 1px; box-shadow: 0 1px 0 rgba(255,255,255,.18); }
 
 /* voice popover */
 .voice-pop { position: absolute; z-index: 40; left: 70%; top: 25%; width: min(76cqw, 270px); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; font-size: 1.8cqw; display: none; }
@@ -299,7 +304,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     <article class="card">
       <div class="num">01 / PANEL</div>
       <h3>24 HP, actually used</h3>
-      <p>Grid, lane gutter, status display, lane editor and dual-output patch bay all fit in 121.92 mm. All labels are runtime NanoVG, so they render correctly in Rack at every zoom level.</p>
+      <p>Grid, lane gutter, status display, lane editor and dual-output patch bay all fit in 121.92 mm. All labels are runtime NanoVG, and the hardware is fully branded — custom dark knobs, illuminated Run button and color-coded metal jack nuts for clock, reset, gates and OUT 1 / OUT 2.</p>
     </article>
     <article class="card">
       <div class="num">02 / SOUND</div>
@@ -429,7 +434,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
 
   /* ---------- static panel labels ---------- */
   addLabel('CAVIAN', 10.5, 5.2, 13, '', 'left');
-  addLabel('LANESHIFT', 27.5, 5.2, 13, 'accent', 'left');
+  addLabel('LANESHIFT', 30.0, 5.2, 13, 'accent', 'left');
   addLabel('YOURMODULESMAYVARY', 109.0, 3.8, 5.6, '', 'right');
   addLabel('@yourmodulesmayvary', 109.0, 6.5, 5.0, 'dim', 'right');
   addLabel('BPM', 58, 18.4, 5.6);
@@ -448,8 +453,20 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   GATE_X.forEach((x, i) => addLabel('GATE ' + (i + 1), x, 114.6, 5.0, 'gate'));
 
   /* ---------- jacks & screws ---------- */
-  ROW1.forEach(([, x]) => { const j = el('jack'); j.style.left = pctX(x); j.style.top = pctY(ROW1_Y); });
-  GATE_X.forEach(x => { const j = el('jack'); j.style.left = pctX(x); j.style.top = pctY(ROW2_Y); });
+  const JACK_COLORS = [
+    ['#ffc2ca', '#ff6b7a', '#4c0c19'], // CLK IN (coral)
+    ['#fff9b5', '#f2e65a', '#494208'], // RESET IN (lime-yellow)
+    ['#c7f8ff', '#4fe4ff', '#063243'], // CLK OUT (cyan)
+    ['#c3ffd1', '#5fe07b', '#0a3918'], // RESET OUT (green)
+    ['#f5ffad', '#d7f24a', '#37430a'], // OUT 1 (lime)
+    ['#c7e6ff', '#66b3ff', '#0d2c4f']  // OUT 2 (blue)
+  ];
+  function styleJack(j, colors) {
+    j.style.setProperty('--jch', colors[0]); j.style.setProperty('--jc', colors[1]); j.style.setProperty('--jcd', colors[2]);
+  }
+  ROW1.forEach(([, x], i) => { const j = el('jack'); styleJack(j, JACK_COLORS[i]); j.style.left = pctX(x); j.style.top = pctY(ROW1_Y); });
+  const GATE_COLORS = ['#ffe0a6', '#ffb347', '#5a2d00'];
+  GATE_X.forEach(x => { const j = el('jack'); styleJack(j, GATE_COLORS); j.style.left = pctX(x); j.style.top = pctY(ROW2_Y); });
   [[3.2, 3.2], [W - 3.2, 3.2], [3.2, H - 3.2], [W - 3.2, H - 3.2]].forEach(([x, y]) => {
     const s = el('screw'); s.style.left = pctX(x); s.style.top = pctY(y);
   });
@@ -511,10 +528,10 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     const d = document.createElement('div'); d.className = 'dial'; k.appendChild(d);
     return k;
   }
-  const bpmKnob = makeKnob('knob', 58, 11.6, 9.5, 'BPM — drag or scroll');
-  const groupKnob = makeKnob('knob', 88, 11.6, 7.2, 'Group — drag or scroll');
-  const presetKnob = makeKnob('knob', 100, 11.6, 7.2, 'Preset — drag or scroll');
-  const laneKnob = makeKnob('knob', 112, 11.6, 7.2, 'Lane — drag or scroll');
+  const bpmKnob = makeKnob('knob', 58, 11.6, 8.9, 'BPM — drag or scroll');
+  const groupKnob = makeKnob('knob', 88, 11.6, 5.6, 'Group — drag or scroll');
+  const presetKnob = makeKnob('knob', 100, 11.6, 5.6, 'Preset — drag or scroll');
+  const laneKnob = makeKnob('knob', 112, 11.6, 5.6, 'Lane — drag or scroll');
   const runBtn = el('run-btn'); runBtn.style.left = pctX(72); runBtn.style.top = pctY(11.6); runBtn.title = 'Run / Stop (Space)';
   const ledEl = el('led'); ledEl.style.left = pctX(78); ledEl.style.top = pctY(11.6);
 

@@ -150,6 +150,63 @@ bool hexToBytes(const std::string& hex, std::vector<uint8_t>& out) {
   return true;
 }
 
+// ---------------------------------------------------------------------------
+// Custom Rack components (branded knobs, jacks, run button, screws)
+// ---------------------------------------------------------------------------
+
+struct CavianKnobBig : app::SvgKnob {
+  CavianKnobBig() {
+    minAngle = -0.83 * M_PI;
+    maxAngle = 0.83 * M_PI;
+    setSvg(Svg::load(asset::plugin(pluginInstance, "res/knobs/knob-big.svg")));
+  }
+};
+
+struct CavianKnobSnap : app::SvgKnob {
+  CavianKnobSnap() {
+    minAngle = -0.83 * M_PI;
+    maxAngle = 0.83 * M_PI;
+    snap = true;
+    setSvg(Svg::load(asset::plugin(pluginInstance, "res/knobs/knob-small.svg")));
+  }
+};
+
+struct RunButton : app::SvgSwitch {
+  RunButton() {
+    momentary = true;
+    addFrame(Svg::load(asset::plugin(pluginInstance, "res/buttons/run-0.svg")));
+    addFrame(Svg::load(asset::plugin(pluginInstance, "res/buttons/run-1.svg")));
+  }
+};
+
+struct CavianScrew : app::SvgScrew {
+  CavianScrew() {
+    setSvg(Svg::load(asset::plugin(pluginInstance, "res/screws/screw.svg")));
+  }
+};
+
+struct GatePort : app::SvgPort {
+  GatePort() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/gate.svg"))); }
+};
+struct Out1Port : app::SvgPort {
+  Out1Port() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/out1.svg"))); }
+};
+struct Out2Port : app::SvgPort {
+  Out2Port() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/out2.svg"))); }
+};
+struct ClockInPort : app::SvgPort {
+  ClockInPort() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/clock-in.svg"))); }
+};
+struct ClockOutPort : app::SvgPort {
+  ClockOutPort() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/clock-out.svg"))); }
+};
+struct ResetInPort : app::SvgPort {
+  ResetInPort() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/reset-in.svg"))); }
+};
+struct ResetOutPort : app::SvgPort {
+  ResetOutPort() { setSvg(Svg::load(asset::plugin(pluginInstance, "res/ports/reset-out.svg"))); }
+};
+
 struct CavianLaneShift : Module {
   enum ParamId {
     BPM_PARAM,
@@ -608,6 +665,29 @@ struct CavianLaneShift : Module {
   }
 };
 
+struct StatusLed : Widget {
+  CavianLaneShift* module = nullptr;
+  void draw(const DrawArgs& args) override {
+    const bool on = module && module->running;
+    const float cx = box.size.x * 0.5f;
+    const float cy = box.size.y * 0.5f;
+    const float r = mm(0.95f);
+    if (on) {
+      nvgBeginPath(args.vg);
+      nvgCircle(args.vg, cx, cy, r * 2.1f);
+      nvgFillColor(args.vg, nvgRGBA(215, 242, 74, 40));
+      nvgFill(args.vg);
+    }
+    nvgBeginPath(args.vg);
+    nvgCircle(args.vg, cx, cy, r);
+    nvgFillColor(args.vg, on ? kAccent : nvgRGBA(40, 48, 29, 255));
+    nvgFill(args.vg);
+    nvgStrokeColor(args.vg, on ? nvgRGBA(241, 255, 157, 255) : nvgRGBA(69, 82, 49, 255));
+    nvgStrokeWidth(args.vg, 1.f);
+    nvgStroke(args.vg);
+  }
+};
+
 // ---------------------------------------------------------------------------
 // Panel labels (NanoVG; Rack's SVG renderer does not render <text>)
 // ---------------------------------------------------------------------------
@@ -616,7 +696,7 @@ struct PanelLabels : Widget {
   void draw(const DrawArgs& args) override {
     // Title and brand.
     drawText(args.vg, 10.5f, 5.2f, "CAVIAN", 13.f, kInk, NVG_ALIGN_LEFT);
-    drawText(args.vg, 27.5f, 5.2f, "LANESHIFT", 13.f, kAccent, NVG_ALIGN_LEFT);
+    drawText(args.vg, 30.0f, 5.2f, "LANESHIFT", 13.f, kAccent, NVG_ALIGN_LEFT);
     drawText(args.vg, 109.0f, 3.8f, "YOURMODULESMAYVARY", 5.6f, kMuted, NVG_ALIGN_RIGHT);
     drawText(args.vg, 109.0f, 6.5f, "@yourmodulesmayvary", 5.0f, kDim, NVG_ALIGN_RIGHT);
 
@@ -1194,14 +1274,18 @@ struct CavianLaneShiftWidget : ModuleWidget {
     status->box.size = Vec(mm(kStatusW), mm(kStatusH));
     addChild(status);
 
-    // Header: BPM, run, navigation.
-    addParam(createParamCentered<RoundBigBlackKnob>(mmv(58.f, 11.6f), module, CavianLaneShift::BPM_PARAM));
-    addParam(createParamCentered<TL1105>(mmv(72.f, 11.6f), module, CavianLaneShift::RUN_PARAM));
-    addChild(createLightCentered<SmallLight<GreenLight>>(mmv(78.f, 11.6f), module, CavianLaneShift::RUN_LIGHT));
+    // Header: BPM, run, navigation — custom branded controls.
+    addParam(createParamCentered<CavianKnobBig>(mmv(58.f, 11.6f), module, CavianLaneShift::BPM_PARAM));
+    addParam(createParamCentered<RunButton>(mmv(72.f, 11.6f), module, CavianLaneShift::RUN_PARAM));
+    StatusLed* led = new StatusLed();
+    led->module = module;
+    led->box.size = mmv(3.2f, 3.2f);
+    led->box.pos = mmv(78.f, 11.6f).minus(led->box.size.div(2));
+    addChild(led);
 
-    addParam(createParamCentered<RoundBlackSnapKnob>(mmv(88.f, 11.6f), module, CavianLaneShift::GROUP_PARAM));
-    addParam(createParamCentered<RoundBlackSnapKnob>(mmv(100.f, 11.6f), module, CavianLaneShift::PRESET_PARAM));
-    addParam(createParamCentered<RoundBlackSnapKnob>(mmv(112.f, 11.6f), module, CavianLaneShift::CHANNEL_PARAM));
+    addParam(createParamCentered<CavianKnobSnap>(mmv(88.f, 11.6f), module, CavianLaneShift::GROUP_PARAM));
+    addParam(createParamCentered<CavianKnobSnap>(mmv(100.f, 11.6f), module, CavianLaneShift::PRESET_PARAM));
+    addParam(createParamCentered<CavianKnobSnap>(mmv(112.f, 11.6f), module, CavianLaneShift::CHANNEL_PARAM));
 
     // Lane editor.
     VoiceButton* voice = new VoiceButton();
@@ -1250,25 +1334,25 @@ struct CavianLaneShiftWidget : ModuleWidget {
     meter->box.size = Vec(mm(kMeterW), mm(kMeterH));
     addChild(meter);
 
-    // Patch bay: row 1 (inputs + clock/reset + audio outs).
-    addInput(createInputCentered<PJ301MPort>(mmv(11.f, 108.f), module, CavianLaneShift::CLK_INPUT));
-    addInput(createInputCentered<PJ301MPort>(mmv(31.f, 108.f), module, CavianLaneShift::RESET_INPUT));
-    addOutput(createOutputCentered<PJ301MPort>(mmv(51.f, 108.f), module, CavianLaneShift::CLOCK_OUTPUT));
-    addOutput(createOutputCentered<PJ301MPort>(mmv(71.f, 108.f), module, CavianLaneShift::RESET_OUTPUT));
-    addOutput(createOutputCentered<PJ301MPort>(mmv(91.f, 108.f), module, CavianLaneShift::OUT1_OUTPUT));
-    addOutput(createOutputCentered<PJ301MPort>(mmv(111.f, 108.f), module, CavianLaneShift::OUT2_OUTPUT));
+    // Patch bay: row 1 (color-coded custom jacks).
+    addInput(createInputCentered<ClockInPort>(mmv(11.f, 108.f), module, CavianLaneShift::CLK_INPUT));
+    addInput(createInputCentered<ResetInPort>(mmv(31.f, 108.f), module, CavianLaneShift::RESET_INPUT));
+    addOutput(createOutputCentered<ClockOutPort>(mmv(51.f, 108.f), module, CavianLaneShift::CLOCK_OUTPUT));
+    addOutput(createOutputCentered<ResetOutPort>(mmv(71.f, 108.f), module, CavianLaneShift::RESET_OUTPUT));
+    addOutput(createOutputCentered<Out1Port>(mmv(91.f, 108.f), module, CavianLaneShift::OUT1_OUTPUT));
+    addOutput(createOutputCentered<Out2Port>(mmv(111.f, 108.f), module, CavianLaneShift::OUT2_OUTPUT));
 
-    // Patch bay: row 2 (8 gate/trigger outputs).
+    // Patch bay: row 2 (8 gate/trigger outputs — amber nuts).
     for (int i = 0; i < kAudioChannels; i++) {
-      addOutput(createOutputCentered<PJ301MPort>(
+      addOutput(createOutputCentered<GatePort>(
           mmv(12.f + i * 13.6f, 121.2f), module, CavianLaneShift::GATE_OUTPUTS + i));
     }
 
-    // Screws.
-    addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, 0)));
-    addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
-    addChild(createWidget<ScrewSilver>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
-    addChild(createWidget<ScrewSilver>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
+    // Custom dark screws.
+    addChild(createWidget<CavianScrew>(Vec(RACK_GRID_WIDTH, 0)));
+    addChild(createWidget<CavianScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, 0)));
+    addChild(createWidget<CavianScrew>(Vec(RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
+    addChild(createWidget<CavianScrew>(Vec(box.size.x - 2 * RACK_GRID_WIDTH, RACK_GRID_HEIGHT - RACK_GRID_WIDTH)));
   }
 
   void appendContextMenu(ui::Menu* menu) override {

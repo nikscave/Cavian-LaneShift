@@ -4,13 +4,14 @@
 
 The ESP32 LaneShift module, reborn as a compact **24 HP** native VCV Rack module. Runs completely standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses — and shares patterns with the ESP32 and browser Studio.
 
-## Status: 2.1.0 — panel rebuild + editable sounds
+## Status: 2.1.1 — 24 HP panel, editable sounds, custom color-coded jacks
 
 > VCV Rack requires a plugin's version major to match the Rack ABI major, so builds use `2.x` versioning.
 
 ### What is in this build
 
 - **24 HP dense panel** (`121.92 × 128.5 mm`) with all lettering drawn at runtime via NanoVG, so labels render correctly in Rack at every zoom.
+- **Custom hardware look:** color-coded metal jack nuts (clock in coral, reset in yellow, clock out cyan, reset out green, gates amber, OUT 1 lime, OUT 2 blue), branded dark knobs, a custom illuminated Run button/LED and dark slot screws — no stock Rack controls.
 - **8 banks × 8 patterns × 8 lanes × 8 steps** canonical `cavian-pattern-v2` model shared with the ESP32 firmware.
 - **Editable lane sounds**
   - click a lane in the gutter to select it;
