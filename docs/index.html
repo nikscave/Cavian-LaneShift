@@ -8,6 +8,9 @@
 <meta name="theme-color" content="#080a0c">
 <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='7' fill='%23080a0c'/%3E%3Crect x='7' y='8' width='18' height='4' rx='2' fill='%23d7f24a'/%3E%3Crect x='7' y='20' width='12' height='4' rx='2' fill='%23f2efe8'/%3E%3C/svg%3E">
 <style>
+@font-face { font-family: 'Barlow Condensed'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/BarlowCondensed-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'IBM Plex Mono'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/IBMPlexMono-SemiBold.ttf') format('truetype'); }
+@font-face { font-family: 'Barlow'; font-style: normal; font-weight: 600; font-display: swap; src: url('assets/fonts/Barlow-SemiBold.ttf') format('truetype'); }
 :root {
   --bg: #07090a;
   --surface: #11161a;
@@ -94,7 +97,10 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
   user-select: none; -webkit-user-select: none; touch-action: none;
 }
 .abs { position: absolute; }
-.plabel { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-family: Inter, ui-sans-serif, sans-serif; font-weight: 700; letter-spacing: .03em; line-height: 1; pointer-events: none; color: var(--muted); z-index: 3; }
+.plabel { position: absolute; transform: translate(-50%, -50%); white-space: nowrap; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: .035em; line-height: 1; pointer-events: none; color: var(--muted); z-index: 3; }
+.plabel.mono { font-family: 'IBM Plex Mono', monospace; letter-spacing: .01em; }
+.title-bar { position: absolute; border-radius: 99px; z-index: 3; pointer-events: none; }
+.port-pill { position: absolute; transform: translate(-50%, -50%); display: flex; align-items: center; justify-content: center; box-sizing: border-box; border-radius: 99px; background: rgba(8,12,15,.9); border: 1px solid var(--pc); color: var(--pc); font-family: 'Barlow Condensed', sans-serif; font-weight: 600; letter-spacing: .04em; pointer-events: none; z-index: 4; white-space: nowrap; line-height: 1; }
 .plabel.left { transform: translate(0, -50%); }
 .plabel.right { transform: translate(-100%, -50%); }
 .plabel.dim { color: var(--dim); }
@@ -129,7 +135,7 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 .lane-row-hi { position: absolute; left: 0; width: 100%; background: rgba(215,242,74,.055); pointer-events: none; z-index: 2; }
 
 .gutter { position: absolute; z-index: 5; display: flex; align-items: center; gap: 1.2cqw; padding-left: 0.8cqw; border-radius: 1.8cqw; cursor: pointer; }
-.gutter .gname { font-size: 2.25cqw; font-weight: 800; color: var(--ink); letter-spacing: .01em; }
+.gutter .gname { font-family: 'Barlow Condensed', sans-serif; font-size: 2.55cqw; font-weight: 600; color: var(--ink); letter-spacing: .03em; }
 .gutter.active { background: rgba(215,242,74,.09); box-shadow: inset 0 0 0 1px rgba(215,242,74,.55); }
 .gutter.active .gname { color: var(--accent); }
 .gutter.muted .gname { color: var(--dim); }
@@ -138,23 +144,23 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 
 /* status strip */
 .status { position: absolute; z-index: 4; display: flex; flex-direction: column; justify-content: center; gap: .5cqw; padding: 0 0.5cqw; pointer-events: none; overflow: hidden; }
-.status .l1 { font-size: 1.75cqw; font-weight: 700; color: var(--muted); white-space: pre; line-height: 1.05; }
+.status .l1 { font-family: 'IBM Plex Mono', monospace; font-size: 1.8cqw; font-weight: 600; color: var(--muted); white-space: pre; line-height: 1.05; letter-spacing: -.02em; }
 .status .l1.on { color: var(--accent); }
-.status .l2 { font-size: 1.55cqw; font-weight: 600; color: var(--ink); white-space: nowrap; line-height: 1.05; }
+.status .l2 { font-family: 'IBM Plex Mono', monospace; font-size: 1.68cqw; font-weight: 600; color: var(--ink); white-space: nowrap; line-height: 1.05; letter-spacing: -.02em; }
 
 /* lane editor widgets */
-.editor-btn { position: absolute; z-index: 6; border-radius: .8cqw; border: 1px solid var(--line); background: #1a2127; display: flex; align-items: center; cursor: pointer; font-weight: 700; color: var(--ink); touch-action: none; }
+.editor-btn { position: absolute; z-index: 6; border-radius: .8cqw; border: 1px solid var(--line); background: #1a2127; display: flex; align-items: center; cursor: pointer; font-family: 'Barlow Condensed', sans-serif; font-weight: 600; color: var(--ink); touch-action: none; }
 .editor-btn:hover { border-color: #5a6671; }
-.voice-btn { justify-content: space-between; padding: 0 1.2cqw; font-size: 2.4cqw; cursor: pointer; }
-.voice-btn .arrow { color: var(--accent); font-size: 2.1cqw; }
-.action-btn { justify-content: center; font-size: 1.65cqw; letter-spacing: .06em; }
+.voice-btn { justify-content: space-between; padding: 0 1.2cqw; font-size: 3.0cqw; cursor: pointer; letter-spacing: .02em; }
+.voice-btn .arrow { color: var(--accent); font-size: 2.4cqw; }
+.action-btn { justify-content: center; font-size: 2.05cqw; letter-spacing: .05em; }
 .action-btn.muted { border-color: var(--danger); background: rgba(255,100,100,.14); color: var(--danger); }
 .action-btn:active { transform: translateY(.3px); }
 
 .pitch { position: absolute; z-index: 5; touch-action: none; cursor: ns-resize; }
-.pitch .ph { position: absolute; left: 0; right: 0; top: 0; height: 18%; display: flex; align-items: center; justify-content: space-between; font-size: 1.65cqw; font-weight: 700; pointer-events: none; }
-.pitch .ph .t { color: var(--accent); letter-spacing: .06em; }
-.pitch .ph .n { color: var(--ink); }
+.pitch .ph { position: absolute; left: 0; right: 0; top: 0; height: 18%; display: flex; align-items: center; justify-content: space-between; font-weight: 600; pointer-events: none; }
+.pitch .ph .t { font-family: 'Barlow Condensed', sans-serif; font-size: 1.95cqw; color: var(--accent); letter-spacing: .05em; }
+.pitch .ph .n { font-family: 'IBM Plex Mono', monospace; font-size: 1.67cqw; color: var(--ink); }
 .pitch .bars { position: absolute; left: 0; right: 0; top: 22%; bottom: 3%; display: grid; grid-template-columns: repeat(8, 1fr); gap: .25cqw; }
 .pitch .bar { position: relative; border-radius: .7cqw; border: 1px solid #2a3138; background: #0f1418; overflow: hidden; }
 .pitch .bar.sel { border-color: var(--accent); }
@@ -162,17 +168,17 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
 .pitch .bar.sel .fill { background: var(--accent); }
 
 .send { position: absolute; z-index: 6; touch-action: none; cursor: ns-resize; }
-.send .sl { position: absolute; left: 0; right: 0; top: 3%; text-align: center; font-size: 1.55cqw; font-weight: 800; letter-spacing: .05em; }
+.send .sl { position: absolute; left: 0; right: 0; top: 3%; text-align: center; font-family: 'Barlow Condensed', sans-serif; font-size: 1.78cqw; font-weight: 600; letter-spacing: .05em; }
 .send .sl.s1 { color: var(--accent); }
 .send .sl.s2 { color: var(--audio); }
 .send .sknob { position: absolute; left: 50%; top: 44%; width: 5.4cqw; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: #07090b; border: 1px solid #303a42; box-shadow: 0 2px 5px rgba(0,0,0,.6), inset 0 1px 2px rgba(255,255,255,.08); }
 .send .sknob::before { content: ""; position: absolute; left: 50%; top: 50%; width: .45cqw; height: 2.1cqw; border-radius: 99px; background: var(--ink); transform-origin: 50% 0; transform: translate(-50%, 0) rotate(var(--angle, -135deg)); }
 .send .sknob::after { content: ""; position: absolute; inset: -3px; border-radius: 50%; border: 2px solid transparent; border-top-color: var(--arc, var(--accent)); border-right-color: var(--arc, var(--accent)); transform: rotate(var(--arcrot, -45deg)); opacity: .9; }
-.send .sv { position: absolute; left: 0; right: 0; bottom: 2%; text-align: center; font-size: 1.55cqw; font-weight: 700; color: var(--ink); }
+.send .sv { position: absolute; left: 0; right: 0; bottom: 2%; text-align: center; font-family: 'IBM Plex Mono', monospace; font-size: 1.6cqw; font-weight: 600; color: var(--ink); }
 
 .meter { position: absolute; z-index: 5; pointer-events: none; display: flex; flex-direction: column; justify-content: center; gap: .85cqw; padding: 0 .5cqw; overflow: hidden; }
 .meter .mrow { display: flex; align-items: center; gap: .7cqw; }
-.meter .ml { width: 6.5cqw; font-size: 1.42cqw; font-weight: 700; color: var(--muted); }
+.meter .ml { width: 6.5cqw; font-family: 'IBM Plex Mono', monospace; font-size: 1.33cqw; font-weight: 600; color: var(--muted); }
 .meter .mtrack { flex: 1; height: 1.5cqw; border-radius: 99px; background: #0e1216; overflow: hidden; }
 .meter .mfill { height: 100%; width: 0%; border-radius: 99px; transition: width .08s linear; }
 .meter .mfill.m1 { background: var(--accent); }
@@ -185,6 +191,25 @@ h1 span { display: block; color: var(--muted); font-size: .42em; letter-spacing:
   box-shadow: 0 2px 5px rgba(0,0,0,.7), 0 0 0 1px rgba(0,0,0,.35); z-index: 3; pointer-events: none; }
 .screw { position: absolute; width: 4.4%; aspect-ratio: 1; transform: translate(-50%, -50%); border-radius: 50%; background: radial-gradient(circle at 35% 30%, #a9b1b8, #646d75 40%, #2d3339 78%, #111417 100%); border: 1px solid #0e1114; box-shadow: 0 1px 4px rgba(0,0,0,.7); z-index: 9; pointer-events: none; }
 .screw::after { content: ""; position: absolute; left: 50%; top: 50%; width: 58%; height: 14%; background: #121518; transform: translate(-50%, -50%) rotate(34deg); border-radius: 1px; box-shadow: 0 1px 0 rgba(255,255,255,.18); }
+
+/* bank · pattern selector */
+.pattern-btn { position: absolute; z-index: 8; border-radius: .9cqw; border: 1px solid var(--line); background: #13191e; cursor: pointer; display: flex; align-items: center; gap: 1.1cqw; padding: 0 1.1cqw; box-sizing: border-box; touch-action: none; }
+.pattern-btn:hover { border-color: #5a6671; }
+.pat-grid { width: 2.95%; aspect-ratio: 1; display: grid; grid-template-columns: repeat(8, 1fr); grid-template-rows: repeat(8, 1fr); gap: .22cqw; flex: none; }
+.pat-grid i { display: block; background: rgba(82,94,104,.55); border-radius: .12cqw; }
+.pat-grid i.on { background: var(--accent); box-shadow: 0 0 .5cqw var(--accent); }
+.pat-text { display: flex; flex-direction: column; justify-content: center; gap: .35cqw; min-width: 0; flex: 1; }
+.pat-lbl { font-family: 'IBM Plex Mono', monospace; font-size: 1.25cqw; font-weight: 600; letter-spacing: .04em; color: var(--dim); line-height: 1; }
+.pat-val { font-family: 'Barlow Condensed', sans-serif; font-size: 2.85cqw; font-weight: 600; letter-spacing: .04em; color: var(--ink); line-height: 1; white-space: nowrap; }
+.pat-arrow { width: 1.2cqw; height: 1.2cqw; border-right: .32cqw solid var(--accent); border-bottom: .32cqw solid var(--accent); transform: rotate(45deg) translate(-.15cqw, -.15cqw); flex: none; }
+.pattern-pop { position: absolute; z-index: 45; left: 56%; top: 15%; width: min(62cqw, 250px); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; display: none; }
+.pattern-pop.open { display: block; }
+.pattern-pop .pp-head { display: flex; justify-content: space-between; color: var(--muted); font-family: 'IBM Plex Mono', monospace; font-size: 1.2cqw; letter-spacing: .06em; margin-bottom: .7cqw; }
+.pattern-pop .pp-grid { display: grid; grid-template-columns: 3.2cqw repeat(8, 1fr); gap: .38cqw; align-items: center; }
+.pattern-pop .pp-col, .pattern-pop .pp-row { font-family: 'IBM Plex Mono', monospace; font-size: 1.15cqw; color: var(--dim); text-align: center; }
+.pattern-pop .pp-cell { aspect-ratio: 1; border-radius: .32cqw; border: 1px solid #2b343c; background: #0d1216; cursor: pointer; padding: 0; }
+.pattern-pop .pp-cell:hover { border-color: #7b8995; }
+.pattern-pop .pp-cell.on { background: var(--accent); border-color: var(--accent); box-shadow: 0 0 7px rgba(215,242,74,.45); }
 
 /* voice popover */
 .voice-pop { position: absolute; z-index: 40; left: 70%; top: 25%; width: min(76cqw, 270px); background: #151b20; border: 1px solid #3b4650; border-radius: 1.2cqw; box-shadow: 0 16px 36px rgba(0,0,0,.7); padding: 1.2cqw; font-size: 1.8cqw; display: none; }
@@ -260,11 +285,12 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.1 preview</div>
+      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.2 preview</div>
       <h1>Cavian LaneShift <span>24 HP. Every sound on the panel is yours to shape.</span></h1>
-      <p class="lede">The compact standalone 8-lane sequencer and synth, rebuilt for VCV Rack. Edit each lane’s voice, mute, audition and per-step pitch directly on the panel, then route it into OUT 1 and OUT 2 with per-lane sends. No hidden settings.</p>
+      <p class="lede">The compact standalone 8-lane sequencer and synth, rebuilt for VCV Rack with the LaneShift hardware panel’s L3 typography and graphics. Jump banks and patterns from the <b>BANK · PATTERN</b> matrix, edit each lane’s voice, mute, audition and per-step pitch, then route it into OUT 1 and OUT 2 with per-lane sends.</p>
       <ul class="checks">
-        <li><b>Dense 24 HP panel</b> — 8×8 drag-paint grid, lane gutter with mute, compact transport and patch bay. No wasted rack space.</li>
+        <li><b>LaneShift-native navigation</b> — no legacy Group/Preset knobs. The <b>BANK · PATTERN</b> pill shows <code>B1 · P1</code> with an 8×8 matrix icon and opens a Bank → Pattern menu (the preview opens a full 8×8 matrix).</li>
+        <li><b>Hardware L3 flair</b> — Barlow Condensed labels, IBM Plex Mono telemetry, two-bar mark, connected pill labels, color-coded jack nuts, colored halo rings and the twin-trace lane-shift braid.</li>
         <li><b>Editable lane sounds</b> — click any lane, choose one of 35 voices (Drums / Synth / FX / Custom), audition it, and draw notes per step.</li>
         <li><b>Real output control</b> — every lane has independent <b>SEND 1</b> and <b>SEND 2</b> levels into the two audio outputs; defaults follow the hardware split (CH1–4 → OUT 1, CH5–8 → OUT 2).</li>
         <li><b>Standalone + connected</b> — internal/external clock, 8 gates, master clock, reset, stereo buses and canonical ESP32-compatible patterns.</li>
@@ -277,7 +303,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
         <span>ROUTABLE OUT 1 / OUT 2</span>
       </div>
       <div class="hero-note">
-        <b>Interactive panel preview.</b> Click a pad to cycle Off → Trigger → Gate, drag to paint, click a lane name to select it, right-click a lane to mute, drag a bar to set a note. The <b>VOICE</b> button opens the voice library. Hover the bottom jacks, SEND knobs and transport to see labels — the actual plugin draws the same controls with native Rack widgets and the shared C++ audio engine.
+        <b>Interactive panel preview.</b> Click a pad to cycle Off → Trigger → Gate, drag to paint, click a lane name to select it, right-click a lane to mute, drag a bar to set a note. <b>BANK · PATTERN</b> opens the 8×8 matrix; the <b>VOICE</b> button opens the voice library. The actual plugin draws the same controls with native Rack widgets, the same fonts and the shared C++ audio engine.
       </div>
     </div>
 
@@ -425,6 +451,24 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     moduleEl.appendChild(d);
     return d;
   }
+  function addPortPill(text, x, y, wmm, hmm, px, color) {
+    const d = document.createElement('div');
+    d.className = 'port-pill';
+    d.textContent = text;
+    d.style.left = pctX(x); d.style.top = pctY(y);
+    d.style.width = pctW(wmm); d.style.height = pctH(hmm);
+    d.style.fontSize = cqwFromPx(px);
+    d.style.setProperty('--pc', color);
+    moduleEl.appendChild(d);
+    return d;
+  }
+  function addTitleBar(x, y, wmm, hmm, color) {
+    const d = el('title-bar');
+    d.style.left = pctX(x); d.style.top = pctY(y);
+    d.style.width = pctW(wmm); d.style.height = pctH(hmm);
+    d.style.background = color;
+    return d;
+  }
   function placeNode(node, x, y, w, h) {
     node.style.left = pctX(x); node.style.top = pctY(y);
     if (w !== undefined) node.style.width = pctW(w);
@@ -432,25 +476,25 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     return node;
   }
 
-  /* ---------- static panel labels ---------- */
-  addLabel('CAVIAN', 10.5, 5.2, 13, '', 'left');
-  addLabel('LANESHIFT', 30.0, 5.2, 13, 'accent', 'left');
-  addLabel('YOURMODULESMAYVARY', 109.0, 3.8, 5.6, '', 'right');
-  addLabel('@yourmodulesmayvary', 109.0, 6.5, 5.0, 'dim', 'right');
-  addLabel('BPM', 58, 18.4, 5.6);
-  addLabel('RUN', 75.2, 18.4, 5.6);
-  addLabel('GROUP', 88, 18.4, 5.4);
-  addLabel('PRESET', 100, 18.4, 5.4);
-  addLabel('LANE', 112, 18.4, 5.4);
-  addLabel('SEQ', 4.8, 21.3, 5.2, 'dim', 'left');
-  for (let s = 0; s < 8; s++) addLabel(String(s + 1), GX + (s + 0.5) * CELL, 21.3, 5.2, 'dim');
-  addLabel('LANE EDIT', 86.2, 21.3, 5.2, 'dim', 'left');
+  /* ---------- static panel labels (hardware L3 flair) ---------- */
+  addTitleBar(10.6, 1.7, 6.2, 1.05, 'var(--accent)');
+  addTitleBar(10.6, 3.05, 3.7, 1.05, 'var(--ink)');
+  addLabel('CAVIAN', 10.5, 6.45, 14, '', 'left');
+  addLabel('LANESHIFT', 28.6, 6.45, 14, 'accent', 'left');
+  addLabel('YOURMODULESMAYVARY', 109.0, 3.6, 5.2, 'mono', 'right');
+  addLabel('@yourmodulesmayvary', 109.0, 6.3, 4.7, 'dim mono', 'right');
+  addLabel('BPM', 58, 18.4, 6.0);
+  addLabel('RUN', 75.2, 18.4, 6.0);
+  addLabel('SEQ', 4.8, 21.3, 5.8, 'dim', 'left');
+  for (let s = 0; s < 8; s++) addLabel(String(s + 1), GX + (s + 0.5) * CELL, 21.3, 4.8, 'dim mono');
+  addLabel('LANE EDIT', 86.2, 21.3, 5.8, 'dim', 'left');
 
   const ROW1 = [['CLK IN', 11], ['RESET IN', 31], ['CLK OUT', 51], ['RESET OUT', 71], ['OUT 1', 91], ['OUT 2', 111]];
   const ROW1_Y = 108.0, ROW2_Y = 121.2;
-  ROW1.forEach(([t, x], i) => addLabel(t, x, 101.8, 5.6, i >= 4 ? 'audio' : ''));
+  const ROW1_COL = ['#ff6b7a', '#f2e65a', '#4fe4ff', '#5fe07b', '#d7f24a', '#66b3ff'];
+  ROW1.forEach(([t, x], i) => addPortPill(t, x, 101.8, 10.8, 3.0, 6.0, ROW1_COL[i]));
   const GATE_X = Array.from({ length: 8 }, (_, i) => 12 + i * 13.6);
-  GATE_X.forEach((x, i) => addLabel('GATE ' + (i + 1), x, 114.6, 5.0, 'gate'));
+  GATE_X.forEach((x, i) => addPortPill('GATE ' + (i + 1), x, 114.5, 8.0, 2.8, 5.2, '#ffae3d'));
 
   /* ---------- jacks & screws ---------- */
   const JACK_COLORS = [
@@ -529,11 +573,44 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     return k;
   }
   const bpmKnob = makeKnob('knob', 58, 11.6, 8.9, 'BPM — drag or scroll');
-  const groupKnob = makeKnob('knob', 88, 11.6, 5.6, 'Group — drag or scroll');
-  const presetKnob = makeKnob('knob', 100, 11.6, 5.6, 'Preset — drag or scroll');
-  const laneKnob = makeKnob('knob', 112, 11.6, 5.6, 'Lane — drag or scroll');
   const runBtn = el('run-btn'); runBtn.style.left = pctX(72); runBtn.style.top = pctY(11.6); runBtn.title = 'Run / Stop (Space)';
   const ledEl = el('led'); ledEl.style.left = pctX(78); ledEl.style.top = pctY(11.6);
+
+  /* Bank · Pattern selector (LaneShift-native; replaces legacy Group/Preset knobs) */
+  const patBtn = el('pattern-btn');
+  placeNode(patBtn, 85.2, 7.8, 31.7, 9.2);
+  patBtn.title = 'Select Bank & Pattern';
+  let patGridHtml = '';
+  for (let i = 0; i < 64; i++) patGridHtml += '<i></i>';
+  patBtn.innerHTML = `<div class="pat-grid">${patGridHtml}</div><div class="pat-text"><span class="pat-lbl">BANK · PATTERN</span><span class="pat-val" id="patVal">B1 · P1</span></div><span class="pat-arrow"></span>`;
+  const patCells = Array.from(patBtn.querySelectorAll('.pat-grid i'));
+  const patPop = el('pattern-pop');
+  patPop.innerHTML = '<div class="pp-head"><span>BANK · PATTERN MATRIX</span><span>ESC</span></div><div class="pp-grid" id="ppGrid"></div>';
+  const ppGrid = patPop.querySelector('#ppGrid');
+  function buildPatternMatrix() {
+    let html = '<div class="pp-col"></div>';
+    for (let p = 0; p < 8; p++) html += `<div class="pp-col">P${p + 1}</div>`;
+    for (let b = 0; b < 8; b++) {
+      html += `<div class="pp-row">B${b + 1}</div>`;
+      for (let p = 0; p < 8; p++) html += `<button class="pp-cell" data-b="${b}" data-p="${p}" aria-label="Bank ${b + 1}, Pattern ${p + 1}"></button>`;
+    }
+    ppGrid.innerHTML = html;
+    ppGrid.querySelectorAll('.pp-cell').forEach(btn => btn.addEventListener('click', () => {
+      state.group = +btn.dataset.b; state.preset = +btn.dataset.p;
+      patPop.classList.remove('open');
+      renderAll();
+    }));
+  }
+  buildPatternMatrix();
+  function renderPattern() {
+    patBtn.querySelector('#patVal').textContent = `B${state.group + 1} · P${state.preset + 1}`;
+    patCells.forEach((c, i) => c.classList.toggle('on', i === state.group * 8 + state.preset));
+    ppGrid.querySelectorAll('.pp-cell').forEach(btn => btn.classList.toggle('on', +btn.dataset.b === state.group && +btn.dataset.p === state.preset));
+  }
+  patBtn.addEventListener('click', (e) => { e.stopPropagation(); patPop.classList.toggle('open'); });
+  document.addEventListener('click', (e) => {
+    if (!patPop.contains(e.target) && e.target !== patBtn && !patBtn.contains(e.target)) patPop.classList.remove('open');
+  });
 
   function bindKnob(node, key, min, max, step, sensitivity) {
     let drag = null;
@@ -557,9 +634,6 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     node.addEventListener('wheel', (e) => { e.preventDefault(); set(state[key] + (e.deltaY < 0 ? step : -step)); }, { passive: false });
   }
   bindKnob(bpmKnob, 'bpm', 20, 600, 1, 0.9);
-  bindKnob(groupKnob, 'group', 0, 7, 1, 0.11);
-  bindKnob(presetKnob, 'preset', 0, 7, 1, 0.11);
-  bindKnob(laneKnob, 'channel', 0, 7, 1, 0.11);
   runBtn.addEventListener('click', () => setRunning(!state.running));
 
   /* ---------- lane editor ---------- */
@@ -588,7 +662,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   }
   voiceBtn.addEventListener('click', (e) => { e.stopPropagation(); renderVoicePop(); voicePop.classList.toggle('open'); });
   document.addEventListener('click', (e) => { if (!voicePop.contains(e.target) && e.target !== voiceBtn && !voiceBtn.contains(e.target)) voicePop.classList.remove('open'); });
-  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') voicePop.classList.remove('open'); });
+  document.addEventListener('keydown', (e) => { if (e.key === 'Escape') { voicePop.classList.remove('open'); patPop.classList.remove('open'); } });
 
   const muteBtn = el('editor-btn action-btn'); placeNode(muteBtn, 86.2, 32.8, 15.4, 7.2); muteBtn.textContent = 'MUTE';
   muteBtn.addEventListener('click', () => { state.unmuted[state.channel] = !state.unmuted[state.channel]; renderAll(); });
@@ -716,7 +790,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     const ch = state.channel;
     const note = notesArr()[state.noteEditStep];
     const vname = (VOICE_BY_ID[state.voices[ch]] || VOICES[0]).name;
-    statusL1.textContent = `${state.running ? 'RUN' : 'STOP'}  ${state.bpm} BPM  G${state.group + 1} P${state.preset + 1} CH${ch + 1}`;
+    statusL1.textContent = `${state.running ? 'RUN' : 'STOP'}  ${state.bpm} BPM  B${state.group + 1}·P${state.preset + 1}  CH${ch + 1}`;
     statusL1.classList.toggle('on', state.running);
     statusL2.textContent = `STEP ${state.noteEditStep + 1}/8  ${noteName(note)}  ${vname}  S1 ${Math.round(state.send1[ch] * 100)}  S2 ${Math.round(state.send2[ch] * 100)}`;
   }
@@ -738,12 +812,9 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
   function renderAll() {
     const bpmN = (state.bpm - 20) / 580;
     bpmKnob.querySelector('.dial').style.setProperty('--angle', (-135 + bpmN * 270) + 'deg');
-    [groupKnob, presetKnob, laneKnob].forEach((k, i) => {
-      const v = i === 0 ? state.group : i === 1 ? state.preset : state.channel;
-      k.querySelector('.dial').style.setProperty('--angle', (-135 + v / 7 * 270) + 'deg');
-    });
     runBtn.classList.toggle('on', state.running);
     ledEl.classList.toggle('on', state.running);
+    renderPattern();
     renderGrid(); renderPitch(); renderSends(); renderStatus();
   }
 

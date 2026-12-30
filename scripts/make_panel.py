@@ -66,6 +66,23 @@ for i in range(1, 8):
     parts.append(f'  <line x1="{x:.2f}" y1="23.4" x2="{x:.2f}" y2="88.4" stroke="#11171c" stroke-width="0.18"/>')
     parts.append(f'  <line x1="17.7" y1="{y:.2f}" x2="82.7" y2="{y:.2f}" stroke="#11171c" stroke-width="0.18"/>')
 
+# subtle LaneShift braid in the corridor between sequencer and lane editor
+braid_a = []
+braid_b = []
+y0, y1 = 24.0, 92.0
+steps = 80
+for i in range(steps + 1):
+    t = i / steps
+    y = y0 + (y1 - y0) * t
+    off = 0.55 * __import__('math').sin(t * 2 * __import__('math').pi * 4.0)
+    braid_a.append((84.4 + off, y))
+    braid_b.append((84.4 - off, y))
+for pts in (braid_a, braid_b):
+    d = "M " + " L ".join(f"{x:.3f} {y:.3f}" for x, y in pts)
+    parts.append(f'  <path d="{d}" fill="none" stroke="#d7f24a" stroke-opacity="0.24" stroke-width="0.22" stroke-linecap="round"/>')
+for i, y in enumerate((28.0, 44.0, 60.0, 76.0, 92.0)):
+    parts.append(f'  <circle cx="84.4" cy="{y}" r="0.42" fill="#0b0e11" stroke="#d7f24a" stroke-opacity="0.55" stroke-width="0.18"/>')
+
 parts.append(f"""
   <!-- patch-bay section divider -->
   <line x1="4" y1="97.6" x2="118" y2="97.6" stroke="#232b31" stroke-width="0.3"/>

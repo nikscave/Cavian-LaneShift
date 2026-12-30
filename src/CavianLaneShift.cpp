@@ -29,6 +29,10 @@ const NVGcolor kAccent = nvgRGBA(215, 242, 74, 255);
 const NVGcolor kGate = nvgRGBA(255, 174, 61, 255);
 const NVGcolor kAudio = nvgRGBA(102, 179, 255, 255);
 const NVGcolor kDanger = nvgRGBA(255, 100, 100, 255);
+const NVGcolor kRose = nvgRGBA(255, 107, 122, 255);
+const NVGcolor kYellow = nvgRGBA(242, 230, 90, 255);
+const NVGcolor kCyan = nvgRGBA(79, 228, 255, 255);
+const NVGcolor kGreen = nvgRGBA(95, 224, 123, 255);
 const NVGcolor kWell = nvgRGBA(7, 9, 11, 255);
 const NVGcolor kOff = nvgRGBA(23, 27, 31, 255);
 const NVGcolor kLine = nvgRGBA(42, 49, 56, 255);
@@ -102,13 +106,46 @@ std::string noteName(int midi) {
   return std::string(kNames[midi % 12]) + std::to_string(midi / 12 - 1);
 }
 
-void drawText(NVGcontext* vg, float xmm, float ymm, const std::string& text, float px,
+enum class Face { Cond, Mono, Sans };
+
+std::shared_ptr<window::Font> faceFont(Face face) {
+  const char* path = "res/fonts/BarlowCondensed-SemiBold.ttf";
+  if (face == Face::Mono) path = "res/fonts/IBMPlexMono-SemiBold.ttf";
+  else if (face == Face::Sans) path = "res/fonts/Barlow-SemiBold.ttf";
+  std::shared_ptr<window::Font> f = APP->window->loadFont(asset::plugin(pluginInstance, path));
+  if (!f) f = APP->window->uiFont;
+  return f;
+}
+
+void drawText(NVGcontext* vg, Face face, float xmm, float ymm, const std::string& text, float px,
               NVGcolor color, int align) {
-  nvgFontFaceId(vg, APP->window->uiFont->handle);
+  auto f = faceFont(face);
+  nvgFontFaceId(vg, f->handle);
   nvgFontSize(vg, px);
   nvgFillColor(vg, color);
   nvgTextAlign(vg, align | NVG_ALIGN_MIDDLE);
   nvgText(vg, mm(xmm), mm(ymm), text.c_str(), nullptr);
+}
+
+void drawPill(NVGcontext* vg, float xmm, float ymm, float wmm, float hmm,
+              const std::string& text, float px, NVGcolor ink, NVGcolor border) {
+  const float w = mm(wmm);
+  const float h = mm(hmm);
+  const float x = mm(xmm) - w * 0.5f;
+  const float y = mm(ymm) - h * 0.5f;
+  nvgBeginPath(vg);
+  nvgRoundedRect(vg, x, y, w, h, h * 0.36f);
+  nvgFillColor(vg, nvgRGBA(8, 12, 15, 220));
+  nvgFill(vg);
+  nvgStrokeColor(vg, border);
+  nvgStrokeWidth(vg, 0.8f);
+  nvgStroke(vg);
+  auto f = faceFont(Face::Cond);
+  nvgFontFaceId(vg, f->handle);
+  nvgFontSize(vg, px);
+  nvgFillColor(vg, ink);
+  nvgTextAlign(vg, NVG_ALIGN_CENTER | NVG_ALIGN_MIDDLE);
+  nvgText(vg, mm(xmm), mm(ymm) - 0.2f, text.c_str(), nullptr);
 }
 
 class VecSink : public ByteSink {
@@ -211,9 +248,6 @@ struct CavianLaneShift : Module {
   enum ParamId {
     BPM_PARAM,
     RUN_PARAM,
-    GROUP_PARAM,
-    PRESET_PARAM,
-    CHANNEL_PARAM,
     PARAMS_LEN
   };
   enum InputId {
@@ -254,10 +288,6 @@ struct CavianLaneShift : Module {
   bool gateIsTrigger[kAudioChannels] = {};
   float lastSampleRate = 0.0f;
 
-  int lastGroupKnob = -1;
-  int lastPresetKnob = -1;
-  int lastChannelKnob = -1;
-
   // UI meters (written by audio thread, read by meter widget).
   float meterL = 0.f;
   float meterR = 0.f;
@@ -274,13 +304,6 @@ struct CavianLaneShift : Module {
     paramQuantities[BPM_PARAM]->snapEnabled = true;
 
     configButton(RUN_PARAM, "Run / Stop");
-
-    configParam(GROUP_PARAM, 0.f, 7.f, 0.f, "Bank (group)");
-    configParam(PRESET_PARAM, 0.f, 7.f, 0.f, "Pattern (preset)");
-    configParam(CHANNEL_PARAM, 0.f, 7.f, 0.f, "Active lane");
-    for (int i = GROUP_PARAM; i <= CHANNEL_PARAM; i++) {
-      paramQuantities[i]->snapEnabled = true;
-    }
 
     configInput(CLK_INPUT, "Clock");
     configInput(RESET_INPUT, "Reset");
@@ -312,19 +335,16 @@ struct CavianLaneShift : Module {
 
   void syncParamsFromPattern() {
     params[BPM_PARAM].setValue((float)clamp((int)pattern.bpm, 20, 600));
-    params[GROUP_PARAM].setValue((float)pattern.activeGroup);
-    params[PRESET_PARAM].setValue((float)pattern.activePreset);
-    params[CHANNEL_PARAM].setValue((float)pattern.activeChannel);
-    lastGroupKnob = pattern.activeGroup;
-    lastPresetKnob = pattern.activePreset;
-    lastChannelKnob = pattern.activeChannel;
+  }
+
+  void selectPattern(int bank, int preset) {
+    pattern.activeGroup = (uint8_t)clamp(bank, 0, kGroups - 1);
+    pattern.activePreset = (uint8_t)clamp(preset, 0, kPresets - 1);
   }
 
   void setActiveLane(int channel) {
     if (channel < 0 || channel >= kAudioChannels) return;
     pattern.activeChannel = (uint8_t)channel;
-    params[CHANNEL_PARAM].setValue((float)channel);
-    lastChannelKnob = channel;
   }
 
   void toggleMute(int channel) {
@@ -406,23 +426,6 @@ struct CavianLaneShift : Module {
       audioEngine.setSampleRate((uint32_t)std::round(args.sampleRate));
     }
 
-    // Navigation knobs.
-    const int gKnob = clamp((int)std::lround(params[GROUP_PARAM].getValue()), 0, kGroups - 1);
-    const int pKnob = clamp((int)std::lround(params[PRESET_PARAM].getValue()), 0, kPresets - 1);
-    const int cKnob = clamp((int)std::lround(params[CHANNEL_PARAM].getValue()), 0, kChannels - 1);
-    if (gKnob != lastGroupKnob) {
-      pattern.activeGroup = (uint8_t)gKnob;
-      lastGroupKnob = gKnob;
-    }
-    if (pKnob != lastPresetKnob) {
-      pattern.activePreset = (uint8_t)pKnob;
-      lastPresetKnob = pKnob;
-    }
-    if (cKnob != lastChannelKnob) {
-      pattern.activeChannel = (uint8_t)cKnob;
-      lastChannelKnob = cKnob;
-    }
-
     const int bpm = clamp((int)std::lround(params[BPM_PARAM].getValue()), 20, 600);
     pattern.bpm = (uint16_t)bpm;
 
@@ -485,10 +488,6 @@ struct CavianLaneShift : Module {
         currentStep = (currentStep + 1) % kSteps;
         if (currentStep == 0) {
           advanceLoop(pattern);
-          params[GROUP_PARAM].setValue((float)pattern.activeGroup);
-          params[PRESET_PARAM].setValue((float)pattern.activePreset);
-          lastGroupKnob = pattern.activeGroup;
-          lastPresetKnob = pattern.activePreset;
         }
 
         uint8_t values[kAudioChannels];
@@ -688,43 +687,128 @@ struct StatusLed : Widget {
   }
 };
 
+struct PatternSelector : Widget {
+  CavianLaneShift* module = nullptr;
+
+  void onButton(const event::Button& e) override {
+    if (!module) return;
+    if (e.action != GLFW_PRESS || e.button != GLFW_MOUSE_BUTTON_LEFT) return;
+    e.consume(this);
+    CavianLaneShift* m = module;
+    ui::Menu* menu = createMenu();
+    menu->addChild(createMenuLabel("BANK · PATTERN"));
+    for (int b = 0; b < kGroups; b++) {
+      const bool currentBank = (m->pattern.activeGroup == b);
+      menu->addChild(createSubmenuItem(string::f("Bank %d", b + 1), currentBank ? "*" : "",
+                                       [=](ui::Menu* sub) {
+        for (int p = 0; p < kPresets; p++) {
+          const bool current = currentBank && (m->pattern.activePreset == p);
+          sub->addChild(createMenuItem(string::f("Pattern %d  ·  B%d·P%d", p + 1, b + 1, p + 1),
+                                       current ? "*" : "", [=]() {
+            m->selectPattern(b, p);
+          }));
+        }
+      }));
+    }
+  }
+
+  void draw(const DrawArgs& args) override {
+    const float w = box.size.x;
+    const float h = box.size.y;
+    const float wm = w / mm(1.f);
+    const float hm = h / mm(1.f);
+
+    nvgBeginPath(args.vg);
+    nvgRoundedRect(args.vg, 0, 0, w, h, mm(1.1f));
+    nvgFillColor(args.vg, nvgRGBA(19, 25, 30, 255));
+    nvgFill(args.vg);
+    nvgStrokeColor(args.vg, kLine);
+    nvgStrokeWidth(args.vg, 1.f);
+    nvgStroke(args.vg);
+
+    const int bank = module ? module->pattern.activeGroup : 0;
+    const int pat = module ? module->pattern.activePreset : 0;
+
+    // Mini 8x8 bank/pattern matrix icon.
+    const float ix = mm(1.5f);
+    const float iy = h * 0.5f - mm(1.8f);
+    const float total = mm(3.6f);
+    const float pitch = total / 8.f;
+    const float cell = pitch * 0.68f;
+    for (int b = 0; b < 8; b++) {
+      for (int p = 0; p < 8; p++) {
+        nvgBeginPath(args.vg);
+        nvgRoundedRect(args.vg, ix + p * pitch, iy + b * pitch, cell, cell, 0.5f);
+        const bool sel = (b == bank && p == pat);
+        nvgFillColor(args.vg, sel ? kAccent : nvgRGBA(82, 94, 104, 130));
+        nvgFill(args.vg);
+      }
+    }
+
+    drawText(args.vg, Face::Mono, 5.9f, 1.6f, "BANK · PATTERN", 4.6f, kDim, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 5.9f, hm * 0.67f, string::f("B%d · P%d", bank + 1, pat + 1),
+             11.5f, kInk, NVG_ALIGN_LEFT);
+
+    // Chevron.
+    const float ax = mm(wm - 2.2f);
+    const float ay = h * 0.5f;
+    nvgBeginPath(args.vg);
+    nvgMoveTo(args.vg, ax - mm(0.8f), ay - mm(0.35f));
+    nvgLineTo(args.vg, ax, ay + mm(0.55f));
+    nvgLineTo(args.vg, ax + mm(0.8f), ay - mm(0.35f));
+    nvgStrokeColor(args.vg, kAccent);
+    nvgStrokeWidth(args.vg, 1.4f);
+    nvgStroke(args.vg);
+  }
+};
+
 // ---------------------------------------------------------------------------
 // Panel labels (NanoVG; Rack's SVG renderer does not render <text>)
 // ---------------------------------------------------------------------------
 
 struct PanelLabels : Widget {
   void draw(const DrawArgs& args) override {
-    // Title and brand.
-    drawText(args.vg, 10.5f, 5.2f, "CAVIAN", 13.f, kInk, NVG_ALIGN_LEFT);
-    drawText(args.vg, 30.0f, 5.2f, "LANESHIFT", 13.f, kAccent, NVG_ALIGN_LEFT);
-    drawText(args.vg, 109.0f, 3.8f, "YOURMODULESMAYVARY", 5.6f, kMuted, NVG_ALIGN_RIGHT);
-    drawText(args.vg, 109.0f, 6.5f, "@yourmodulesmayvary", 5.0f, kDim, NVG_ALIGN_RIGHT);
+    // Hardware-style two-bar mark + condensed wordmark.
+    nvgBeginPath(args.vg);
+    nvgRoundedRect(args.vg, mm(10.6f), mm(1.7f), mm(6.2f), mm(1.05f), 1.5f);
+    nvgFillColor(args.vg, kAccent);
+    nvgFill(args.vg);
+    nvgBeginPath(args.vg);
+    nvgRoundedRect(args.vg, mm(10.6f), mm(3.05f), mm(3.7f), mm(1.05f), 1.5f);
+    nvgFillColor(args.vg, kInk);
+    nvgFill(args.vg);
+
+    drawText(args.vg, Face::Cond, 10.5f, 6.45f, "CAVIAN", 14.0f, kInk, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 28.6f, 6.45f, "LANESHIFT", 14.0f, kAccent, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Mono, 109.0f, 3.6f, "YOURMODULESMAYVARY", 5.2f, kMuted, NVG_ALIGN_RIGHT);
+    drawText(args.vg, Face::Mono, 109.0f, 6.3f, "@yourmodulesmayvary", 4.7f, kDim, NVG_ALIGN_RIGHT);
 
     // Header control labels.
-    drawText(args.vg, 58.0f, 18.4f, "BPM", 5.6f, kMuted, NVG_ALIGN_CENTER);
-    drawText(args.vg, 75.2f, 18.4f, "RUN", 5.6f, kMuted, NVG_ALIGN_CENTER);
-    drawText(args.vg, 88.0f, 18.4f, "GROUP", 5.4f, kMuted, NVG_ALIGN_CENTER);
-    drawText(args.vg, 100.0f, 18.4f, "PRESET", 5.4f, kMuted, NVG_ALIGN_CENTER);
-    drawText(args.vg, 112.0f, 18.4f, "LANE", 5.4f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, Face::Cond, 58.0f, 18.4f, "BPM", 6.0f, kMuted, NVG_ALIGN_CENTER);
+    drawText(args.vg, Face::Cond, 75.2f, 18.4f, "RUN", 6.0f, kMuted, NVG_ALIGN_CENTER);
 
     // Sequencer header / step numbers.
-    drawText(args.vg, 4.8f, 21.3f, "SEQ", 5.2f, kDim, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 4.8f, 21.3f, "SEQ", 5.8f, kMuted, NVG_ALIGN_LEFT);
     for (int s = 0; s < kSteps; s++) {
-      drawText(args.vg, kGridX + (s + 0.5f) * kCell, 21.3f, std::to_string(s + 1), 5.2f, kDim,
-               NVG_ALIGN_CENTER);
+      drawText(args.vg, Face::Mono, kGridX + (s + 0.5f) * kCell, 21.3f, std::to_string(s + 1),
+               4.8f, kDim, NVG_ALIGN_CENTER);
     }
-    drawText(args.vg, 86.2f, 21.3f, "LANE EDIT", 5.2f, kDim, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 86.2f, 21.3f, "LANE EDIT", 5.8f, kMuted, NVG_ALIGN_LEFT);
 
-    // Patch-bay labels.
+    // Hardware-style connected pill labels + color-coded jacks.
     static const char* kRow1[] = {"CLK IN", "RESET IN", "CLK OUT", "RESET OUT", "OUT 1", "OUT 2"};
     static const float kRow1X[] = {11.0f, 31.0f, 51.0f, 71.0f, 91.0f, 111.0f};
+    const NVGcolor kRow1Col[] = {kRose, kYellow, kCyan, kGreen, kAccent, kAudio};
     for (int i = 0; i < 6; i++) {
-      const NVGcolor c = (i >= 4) ? kAudio : kMuted;
-      drawText(args.vg, kRow1X[i], 101.8f, kRow1[i], 5.6f, c, NVG_ALIGN_CENTER);
+      NVGcolor border = kRow1Col[i];
+      border.a = 0.75f;
+      drawPill(args.vg, kRow1X[i], 101.8f, 10.8f, 3.0f, kRow1[i], 6.0f, kRow1Col[i], border);
     }
     for (int i = 0; i < 8; i++) {
-      drawText(args.vg, 12.0f + 13.6f * i, 114.6f, string::f("GATE %d", i + 1), 5.0f, kGate,
-               NVG_ALIGN_CENTER);
+      NVGcolor border = kGate;
+      border.a = 0.78f;
+      drawPill(args.vg, 12.0f + 13.6f * i, 114.5f, 8.0f, 2.8f, string::f("GATE %d", i + 1),
+               5.2f, kGate, border);
     }
   }
 };
@@ -875,7 +959,7 @@ struct LaneGutter : Widget {
       nvgStroke(args.vg);
     }
 
-    drawText(args.vg, 2.2f, h * 0.5f, string::f("CH%d", lane + 1), 8.5f,
+    drawText(args.vg, Face::Cond, 2.2f, h * 0.5f, string::f("CH%d", lane + 1), 9.5f,
              muted ? kDim : (active ? kAccent : kInk), NVG_ALIGN_LEFT);
 
     // Mute button.
@@ -914,7 +998,7 @@ struct MainStatus : Widget {
       const int ch = p.activeChannel;
       const int step = module->noteEditStep;
       running = module->running;
-      line1 = string::f("%s  %d BPM  G%d P%d CH%d", running ? "RUN" : "STOP", p.bpm,
+      line1 = string::f("%s  %d BPM  B%d·P%d  CH%d", running ? "RUN" : "STOP", p.bpm,
                         p.activeGroup + 1, p.activePreset + 1, ch + 1);
       line2 = string::f("STEP %d/8  %s  %s  S1 %d  S2 %d", step + 1,
                         noteName(module->getNote(ch, step)).c_str(),
@@ -922,12 +1006,12 @@ struct MainStatus : Widget {
                         (int)std::lround(module->audioConfig.send1[ch] * 100.f),
                         (int)std::lround(module->audioConfig.send2[ch] * 100.f));
     } else {
-      line1 = "STOP  124 BPM  G1 P1 CH1";
+      line1 = "STOP  124 BPM  B1·P1  CH1";
       line2 = "STEP 1/8  C4  Kick  S1 80  S2 0";
     }
-    drawText(args.vg, 1.6f, box.size.y * 0.30f, line1, 7.6f, running ? kAccent : kMuted,
-             NVG_ALIGN_LEFT);
-    drawText(args.vg, 1.6f, box.size.y * 0.72f, line2, 7.0f, kInk, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Mono, 1.6f, box.size.y * 0.30f, line1, 6.6f,
+             running ? kAccent : kMuted, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Mono, 1.6f, box.size.y * 0.72f, line2, 6.2f, kInk, NVG_ALIGN_LEFT);
   }
 };
 
@@ -982,8 +1066,9 @@ struct VoiceButton : Widget {
       label = voiceDisplayName(module->audioConfig.voices[ch]);
     }
     nvgFillColor(args.vg, kInk);
-    nvgFontFaceId(args.vg, APP->window->uiFont->handle);
-    nvgFontSize(args.vg, 10.5f);
+    auto vf = faceFont(Face::Cond);
+    nvgFontFaceId(args.vg, vf->handle);
+    nvgFontSize(args.vg, 11.5f);
     nvgTextAlign(args.vg, NVG_ALIGN_LEFT | NVG_ALIGN_MIDDLE);
     nvgText(args.vg, 5.f, h * 0.5f, label.c_str(), nullptr);
 
@@ -1025,7 +1110,7 @@ struct LaneActionButton : Widget {
     nvgStroke(args.vg);
 
     const char* label = kind == 0 ? (muted ? "MUTED" : "MUTE") : "AUDITION";
-    drawText(args.vg, w / mm(1.f) * 0.5f, h / mm(1.f) * 0.5f, label, 7.4f,
+    drawText(args.vg, Face::Cond, w / mm(1.f) * 0.5f, h / mm(1.f) * 0.5f, label, 8.0f,
              muted ? kDanger : kInk, NVG_ALIGN_CENTER);
   }
 };
@@ -1083,10 +1168,10 @@ struct PitchStrip : Widget {
     const int editStep = module ? module->noteEditStep : 0;
     const float w = box.size.x;
 
-    drawText(args.vg, 1.4f, 2.3f, "NOTE", 6.2f, kAccent, NVG_ALIGN_LEFT);
+    drawText(args.vg, Face::Cond, 1.4f, 2.3f, "NOTE", 7.0f, kAccent, NVG_ALIGN_LEFT);
     const std::string curNote = module ? noteName(module->getNote(ch, editStep))
                                        : noteName(kPreviewNotes[editStep]);
-    drawText(args.vg, w / mm(1.f) - 1.4f, 2.3f, curNote, 6.2f, kInk, NVG_ALIGN_RIGHT);
+    drawText(args.vg, Face::Mono, w / mm(1.f) - 1.4f, 2.3f, curNote, 6.0f, kInk, NVG_ALIGN_RIGHT);
 
     const float top = barTop();
     const float bottom = barBottom();
@@ -1155,7 +1240,7 @@ struct SendKnob : Widget {
     const float w = box.size.x;
     const float h = box.size.y;
 
-    drawText(args.vg, w / mm(1.f) * 0.5f, 1.7f, which == 0 ? "SEND 1" : "SEND 2", 5.8f,
+    drawText(args.vg, Face::Cond, w / mm(1.f) * 0.5f, 1.7f, which == 0 ? "SEND 1" : "SEND 2", 6.4f,
              which == 0 ? kAccent : kAudio, NVG_ALIGN_CENTER);
 
     const float cx = w * 0.5f;
@@ -1192,8 +1277,8 @@ struct SendKnob : Widget {
     nvgStrokeWidth(args.vg, 1.5f);
     nvgStroke(args.vg);
 
-    drawText(args.vg, w / mm(1.f) * 0.5f, h / mm(1.f) - 1.8f,
-             string::f("%d%%", (int)std::lround(value * 100.f)), 6.2f, kInk, NVG_ALIGN_CENTER);
+    drawText(args.vg, Face::Mono, w / mm(1.f) * 0.5f, h / mm(1.f) - 1.8f,
+             string::f("%d%%", (int)std::lround(value * 100.f)), 5.8f, kInk, NVG_ALIGN_CENTER);
   }
 };
 
@@ -1208,7 +1293,7 @@ struct OutputMeter : Widget {
     const float rowY[2] = {2.2f, 6.0f};
 
     auto row = [&](int i, const char* label, float level, NVGcolor color) {
-      drawText(args.vg, 0.8f, rowY[i], label, 5.2f, kMuted, NVG_ALIGN_LEFT);
+      drawText(args.vg, Face::Mono, 0.8f, rowY[i], label, 4.8f, kMuted, NVG_ALIGN_LEFT);
       const float yPx = mm(rowY[i]);
       const float barH = mm(1.8f);
       nvgBeginPath(args.vg);
@@ -1283,9 +1368,11 @@ struct CavianLaneShiftWidget : ModuleWidget {
     led->box.pos = mmv(78.f, 11.6f).minus(led->box.size.div(2));
     addChild(led);
 
-    addParam(createParamCentered<CavianKnobSnap>(mmv(88.f, 11.6f), module, CavianLaneShift::GROUP_PARAM));
-    addParam(createParamCentered<CavianKnobSnap>(mmv(100.f, 11.6f), module, CavianLaneShift::PRESET_PARAM));
-    addParam(createParamCentered<CavianKnobSnap>(mmv(112.f, 11.6f), module, CavianLaneShift::CHANNEL_PARAM));
+    PatternSelector* selector = new PatternSelector();
+    selector->module = module;
+    selector->box.pos = mmv(85.2f, 7.8f);
+    selector->box.size = Vec(mm(31.7f), mm(9.2f));
+    addChild(selector);
 
     // Lane editor.
     VoiceButton* voice = new VoiceButton();
