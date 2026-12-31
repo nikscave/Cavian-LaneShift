@@ -1,8 +1,8 @@
 # Cavian LaneShift
 
-**A full 8-lane sequencer + synth for VCV Rack — by [YourModulesMayVary](https://instagram.com/yourmodulesmayvary).**
+**A full 8-lane sequencer and synth for VCV Rack by [YourModulesMayVary](https://instagram.com/yourmodulesmayvary).**
 
-The ESP32 LaneShift module, reborn as a compact **24 HP** native VCV Rack module. Runs completely standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses — and shares patterns with the ESP32 and browser Studio.
+A native **24 HP** VCV Rack module based on the ESP32 LaneShift hardware. It runs standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses, and uses the same `cavian-pattern-v2` format as the ESP32 and browser Studio. Live ESP32/Studio sync is planned (see Coming next).
 
 ## Status: 2.2.1 — Bank · Pattern matrix, hardware L3 typography & custom jacks
 
@@ -16,7 +16,7 @@ The ESP32 LaneShift module, reborn as a compact **24 HP** native VCV Rack module
 - **8 banks × 8 patterns × 8 lanes × 8 steps** canonical `cavian-pattern-v2` model shared with the ESP32 firmware.
 - **Editable lane sounds**
   - click a lane in the gutter to select it;
-  - **VOICE** opens a grouped menu of all 35 voices (Drums / Synth & Keys / FX);
+  - **VOICE** opens a grouped menu of all 35 voices (Drums / Synth / FX);
   - **MUTE** and **AUDITION** work directly from the panel;
   - **NOTE** strip gives eight vertical per-step pitch sliders (C2–C6, MIDI 36–84); click or drag to set the selected lane's note per step.
 - **Two independent output buses — OUT 1 / OUT 2**
@@ -25,7 +25,7 @@ The ESP32 LaneShift module, reborn as a compact **24 HP** native VCV Rack module
   - output meters show both buses in real time.
 - **Sequencer:** 8×8 drag-paint grid (click cycles Off → Trigger → Gate, right-click clears), lane gutter with per-lane mute, active-lane row highlight, playhead outline, live status strip showing transport, BPM, bank/pattern/lane, selected note, voice and send levels.
 - **Transport:** internal 20–600 BPM clock or external clock input, run/stop, reset input/output, 8 gate/trigger outputs (10 ms triggers, held gates), 2 ms master clock output.
-- **Shared portable audio engine:** 35 voices + sample voice, 8 lanes, per-step notes, trigger/gate envelopes, soft-clipped dual buses.
+- **Shared portable audio engine:** 35 voices plus an engine sample voice (sample loader planned), 8 lanes, per-step notes, trigger/gate envelopes, soft-clipped dual buses.
 - **Persistence:** canonical pattern, per-pattern notes, voice map and send levels saved in the Rack patch JSON.
 - **Module-browser preview:** widgets draw a static preview state when no module is present so the plugin tile looks like the real panel.
 
