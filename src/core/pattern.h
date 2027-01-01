@@ -28,6 +28,7 @@ struct Pattern {
   int8_t groove[kGroups][kPresets][kChannels][kSteps];
   uint8_t grooveDisabled[kGroups][kPresets][kChannels][kSteps];  // 1 = groove step disabled
   uint8_t grooveChannel[kGroups][kPresets][kChannels];           // 1 = groove enabled for channel
+  uint8_t prob[kGroups][kPresets][kChannels];                    // 0..100 hit chance (100 = always)
 
   uint8_t groupLoops[kGroups];         // 1 = group included in group loop
   uint8_t presetLoops[kGroups][kPresets];  // 1 = preset included in preset loop

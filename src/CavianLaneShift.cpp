@@ -7,6 +7,7 @@
 #include "plugin.hpp"
 
 #include <algorithm>
+#include <cctype>
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -17,6 +18,7 @@
 #include "core/audio_engine.h"
 #include "core/lane_shift_core.h"
 #include "core/pattern.h"
+#include "esp32_sync.h"
 
 namespace {
 
@@ -272,6 +274,8 @@ struct CavianLaneShift : Module {
   uint8_t patternNotes[kGroups][kPresets][kChannels][kSteps];
   AudioEngine audioEngine;
   HostAudioConfig audioConfig;
+  Esp32Sync esp32Sync;
+  std::string esp32Host = "cavian.local";
 
   dsp::SchmittTrigger runTrigger;
   dsp::SchmittTrigger clockTrigger;
@@ -281,6 +285,7 @@ struct CavianLaneShift : Module {
   int currentStep = 0;
   int noteEditStep = 0;
   uint32_t stepCount = 0;
+  uint32_t probRng = 0x9E3779B9u;
   double phase = 0.0;
   float masterClockPulse = 0.0f;
   float resetPulse = 0.0f;
@@ -334,10 +339,56 @@ struct CavianLaneShift : Module {
     audioEngine.setSampleRate(44100.f);
     lastSampleRate = 44100.f;
     syncParamsFromPattern();
+    esp32Sync.setHost(esp32Host);
   }
 
   void syncParamsFromPattern() {
     params[BPM_PARAM].setValue((float)clamp((int)pattern.bpm, 20, 600));
+  }
+
+  void setEsp32Host(const std::string& raw) {
+    std::string s = raw;
+    while (!s.empty() && std::isspace((unsigned char)s.front())) s.erase(s.begin());
+    while (!s.empty() && std::isspace((unsigned char)s.back())) s.pop_back();
+    if (s.empty()) s = "cavian.local";
+    Esp32Client client(s);
+    esp32Host = client.host();
+    if (client.port() != 80) esp32Host += ":" + std::to_string(client.port());
+    esp32Sync.setHost(esp32Host);
+  }
+
+  void esp32Connect() { esp32Sync.ping(); }
+  void esp32LoadLive() { esp32Sync.load(); }
+  void esp32SendLive() {
+    esp32Sync.save(pattern, reinterpret_cast<const uint8_t*>(patternNotes), audioConfig.voices);
+  }
+
+  void applyEsp32Result() {
+    if (!esp32Sync.hasResult()) return;
+    Esp32SyncResult res;
+    if (!esp32Sync.takeResult(res)) return;
+    if (res.type == Esp32SyncResult::Type::Load && res.ok) {
+      pattern = res.state.pattern;
+      if (res.state.hasNotes) {
+        size_t ni = 0;
+        for (int g = 0; g < kGroups; g++)
+          for (int p = 0; p < kPresets; p++)
+            for (int c = 0; c < kChannels; c++)
+              for (int st = 0; st < kSteps; st++)
+                patternNotes[g][p][c][st] =
+                    (uint8_t)clamp((int)res.state.notes[ni++], kNoteMin, kNoteMax);
+      }
+      if (res.state.hasVoices) {
+        for (int c = 0; c < kAudioChannels; c++) {
+          const int vi = res.state.voiceIndices[c];
+          if (vi >= 0 && vi < (int)AudioVoice::Count) audioConfig.voices[c] = (AudioVoice)vi;
+        }
+      }
+      syncParamsFromPattern();
+      noteEditStep = clamp(noteEditStep, 0, kSteps - 1);
+    }
+    if (res.ok) INFO("ESP32 sync: %s", res.message.c_str());
+    else WARN("ESP32 sync: %s", res.message.c_str());
   }
 
   void selectPattern(int bank, int preset) {
@@ -424,6 +475,7 @@ struct CavianLaneShift : Module {
   }
 
   void process(const ProcessArgs& args) override {
+    applyEsp32Result();
     if (args.sampleRate != lastSampleRate) {
       lastSampleRate = args.sampleRate;
       audioEngine.setSampleRate((uint32_t)std::round(args.sampleRate));
@@ -496,6 +548,17 @@ struct CavianLaneShift : Module {
         uint8_t values[kAudioChannels];
         for (int c = 0; c < kAudioChannels; c++) {
           values[c] = pattern.cave[pattern.activeGroup][pattern.activePreset][c][currentStep];
+          if (values[c] != kStepOff && pattern.unmuted[c]) {
+            const uint8_t chance = std::min<uint8_t>(100, pattern.prob[pattern.activeGroup][pattern.activePreset][c]);
+            if (chance == 0) {
+              values[c] = kStepOff;
+            } else if (chance < 100) {
+              probRng ^= probRng << 13;
+              probRng ^= probRng >> 17;
+              probRng ^= probRng << 5;
+              if ((probRng % 100u) >= chance) values[c] = kStepOff;
+            }
+          }
           if (pattern.unmuted[c] && values[c] != kStepOff) {
             outputs[GATE_OUTPUTS + c].setVoltage(10.f);
             gateIsTrigger[c] = (values[c] == kStepTrigger);
@@ -588,6 +651,7 @@ struct CavianLaneShift : Module {
     }
     json_object_set_new(rootJ, "send1", send1J);
     json_object_set_new(rootJ, "send2", send2J);
+    json_object_set_new(rootJ, "esp32Host", json_string(esp32Host.c_str()));
     return rootJ;
   }
 
@@ -680,6 +744,10 @@ struct CavianLaneShift : Module {
         if (v && json_is_number(v)) audioConfig.send2[c] = clamp((float)json_number_value(v), 0.f, 1.f);
       }
     }
+
+    json_t* hostJ = json_object_get(rootJ, "esp32Host");
+    if (hostJ && json_is_string(hostJ)) setEsp32Host(json_string_value(hostJ));
+    else setEsp32Host("cavian.local");
 
     // Transport starts paused; pattern and params are restored.
     running = false;
@@ -1040,10 +1108,19 @@ struct MainStatus : Widget {
       line1 = "STOP  124 BPM  B1·P1  CH1";
       line2 = "STEP 1/8  C4  Kick  S1 80  S2 0";
     }
+    const float wmm = box.size.x / mm(1.f);
     const float hmm = box.size.y / mm(1.f);
     drawText(args.vg, Face::Mono, 1.6f, hmm * 0.30f, line1, 6.8f,
              running ? kAccent : kMuted, NVG_ALIGN_LEFT);
     drawText(args.vg, Face::Mono, 1.6f, hmm * 0.72f, line2, 6.4f, kInk, NVG_ALIGN_LEFT);
+    const bool busy = module && module->esp32Sync.busy();
+    const bool linked = module && module->esp32Sync.connected();
+    const NVGcolor linkColor = busy ? kGate : (linked ? kGreen : kDim);
+    drawText(args.vg, Face::Mono, wmm - 1.6f, hmm * 0.30f, "ESP", 5.2f, linkColor, NVG_ALIGN_RIGHT);
+    nvgBeginPath(args.vg);
+    nvgCircle(args.vg, mm(wmm - 8.1f), mm(hmm * 0.30f), mm(0.55f));
+    nvgFillColor(args.vg, linkColor);
+    nvgFill(args.vg);
   }
 };
 
@@ -1347,6 +1424,39 @@ struct OutputMeter : Widget {
 
 }  // namespace
 
+struct Esp32HostField : ui::TextField {
+  CavianLaneShift* module = nullptr;
+  explicit Esp32HostField(CavianLaneShift* m) : module(m) {
+    text = module ? module->esp32Host : "cavian.local";
+    placeholder = "cavian.local or IP";
+    box.size.x = 220.f;
+  }
+  void onAction(const event::Action& e) override {
+    if (!module) return;
+    module->setEsp32Host(text);
+    module->esp32Connect();
+    ui::MenuOverlay* overlay = getAncestorOfType<ui::MenuOverlay>();
+    if (overlay) overlay->requestDelete();
+  }
+};
+
+struct SetEsp32HostMenuItem : ui::MenuItem {
+  CavianLaneShift* module = nullptr;
+  explicit SetEsp32HostMenuItem(CavianLaneShift* m) : module(m) {
+    text = "Set ESP32 host...";
+  }
+  void onAction(const event::Action& e) override {
+    if (!module) return;
+    ui::Menu* menu = createMenu();
+    menu->addChild(createMenuLabel("ESP32 host (hostname or IP)"));
+    Esp32HostField* field = new Esp32HostField(module);
+    menu->addChild(field);
+    menu->addChild(createMenuLabel("Press Enter to save and connect"));
+    APP->event->setSelectedWidget(field);
+    field->selectAll();
+  }
+};
+
 struct CavianLaneShiftWidget : ModuleWidget {
   CavianLaneShiftWidget(CavianLaneShift* module) {
     setModule(module);
@@ -1482,6 +1592,32 @@ struct CavianLaneShiftWidget : ModuleWidget {
     menu->addChild(createMenuLabel("Pads: click Off→Trig→Gate · drag paint · right-click clear"));
     menu->addChild(createMenuLabel("Gutter: click lane to select · right edge/right-click mutes"));
     menu->addChild(createMenuLabel("NOTE bars: drag ↑↓ · SEND: drag, right-click resets"));
+
+    menu->addChild(new MenuSeparator());
+    menu->addChild(createMenuLabel("ESP32 LINK"));
+    menu->addChild(createMenuLabel(module->esp32Sync.statusLine()));
+    menu->addChild(createMenuLabel("Host: " + module->esp32Host));
+    {
+      const bool busy = module->esp32Sync.busy();
+      ui::MenuItem* connectItem = createMenuItem("Connect / test", "", [=]() { module->esp32Connect(); });
+      connectItem->disabled = busy;
+      menu->addChild(connectItem);
+      ui::MenuItem* loadItem = createMenuItem("Load live from ESP32", "", [=]() { module->esp32LoadLive(); });
+      loadItem->disabled = busy;
+      menu->addChild(loadItem);
+      ui::MenuItem* sendItem = createMenuItem("Send to ESP32", "", [=]() { module->esp32SendLive(); });
+      sendItem->disabled = busy;
+      menu->addChild(sendItem);
+    }
+    menu->addChild(new SetEsp32HostMenuItem(module));
+    {
+      ui::MenuItem* defaultHost = createMenuItem("Use cavian.local", "", [=]() {
+        module->setEsp32Host("cavian.local");
+        module->esp32Connect();
+      });
+      defaultHost->disabled = module->esp32Sync.busy() || module->esp32Host == "cavian.local";
+      menu->addChild(defaultHost);
+    }
 
     menu->addChild(createCheckMenuItem("Step click: trigger only", "", [=]() {
       return module->pattern.stepTypeMode == 0;

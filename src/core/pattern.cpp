@@ -117,6 +117,21 @@ bool readSections(Reader& r, Pattern& out, bool requireGroove) {
       out.grooveChannel[g][p][c] = (v != 0) ? 1 : 0;
     }
   }
+  // Optional family extension: per-pattern per-channel hit probability (4 bytes each).
+  if (r.remaining() > 0) {
+    uint16_t probCount = r.u16be();
+    if (!r.ok || probCount > r.remaining() / 4 || probCount > kGroups * kPresets * kChannels) return false;
+    for (uint16_t i = 0; i < probCount; i++) {
+      if (!r.need(4)) return false;
+      uint8_t g = r.data[r.pos];
+      uint8_t p = r.data[r.pos + 1];
+      uint8_t c = r.data[r.pos + 2];
+      uint8_t v = r.data[r.pos + 3];
+      r.pos += 4;
+      if (g >= kGroups || p >= kPresets || c >= kChannels || v > 100) return false;
+      out.prob[g][p][c] = v;
+    }
+  }
   return r.remaining() == 0;
 }
 
@@ -203,6 +218,9 @@ bool parseVcvUpload(const uint8_t* data, size_t len, Pattern& p) {
 
 void Pattern::reset() {
   memset(this, 0, sizeof(*this));
+  for (int g = 0; g < kGroups; g++)
+    for (int p = 0; p < kPresets; p++)
+      for (int c = 0; c < kChannels; c++) prob[g][p][c] = 100;
   groupLoops[0] = 1;
   groupLoops[1] = 1;
   for (int g = 0; g < kGroups; g++)
@@ -310,6 +328,23 @@ size_t encodeCanonical(const Pattern& p, ByteSink& sink) {
           if (!w.bytes(rec, 4)) return 0;
         }
       }
+
+  uint16_t nProb = 0;
+  for (int g = 0; g < 8; g++)
+    for (int pr = 0; pr < 8; pr++)
+      for (int c = 0; c < 8; c++)
+        if (p.prob[g][pr][c] != 100) nProb++;
+  if (nProb > 0) {
+    if (!w.u16be(nProb)) return 0;
+    for (int g = 0; g < 8; g++)
+      for (int pr = 0; pr < 8; pr++)
+        for (int c = 0; c < 8; c++) {
+          if (p.prob[g][pr][c] != 100) {
+            uint8_t rec[4] = {(uint8_t)g, (uint8_t)pr, (uint8_t)c, p.prob[g][pr][c]};
+            if (!w.bytes(rec, 4)) return 0;
+          }
+        }
+  }
 
   return w.ok() ? w.count() : 0;
 }

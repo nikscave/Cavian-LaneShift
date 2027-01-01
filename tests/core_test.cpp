@@ -40,6 +40,7 @@ bool samePattern(const Pattern& a, const Pattern& b) {
   if (memcmp(a.groove, b.groove, sizeof(b.groove)) != 0) return false;
   if (memcmp(a.grooveDisabled, b.grooveDisabled, sizeof(b.grooveDisabled)) != 0) return false;
   if (memcmp(a.grooveChannel, b.grooveChannel, sizeof(b.grooveChannel)) != 0) return false;
+  if (memcmp(a.prob, b.prob, sizeof(a.prob)) != 0) return false;
   if (memcmp(a.groupLoops, b.groupLoops, sizeof(a.groupLoops)) != 0) return false;
   if (memcmp(a.presetLoops, b.presetLoops, sizeof(a.presetLoops)) != 0) return false;
   if (memcmp(a.unmuted, b.unmuted, sizeof(a.unmuted)) != 0) return false;
@@ -77,6 +78,8 @@ Pattern samplePattern() {
   p.groove[2][5][1][1] = 20;
   p.grooveDisabled[2][5][0][2] = 1;
   p.grooveChannel[2][5][1] = 1;
+  p.prob[2][5][0] = 60;
+  p.prob[2][5][3] = 25;
   return p;
 }
 

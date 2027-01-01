@@ -285,7 +285,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.2.1 preview</div>
+      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.3.0 preview</div>
       <h1>Cavian LaneShift <span>24 HP. 8 lanes. 35 voices.</span></h1>
       <p class="lede">A standalone 8-lane sequencer and synth for VCV Rack using the LaneShift hardware panel design. Choose banks and patterns from the <b>BANK · PATTERN</b> matrix, edit each lane’s voice, mute, audition and per-step pitch, then set OUT 1 / OUT 2 sends.</p>
       <ul class="checks">
@@ -293,7 +293,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
         <li><b>Hardware styling</b> — Barlow Condensed labels, IBM Plex Mono readouts, two-bar mark, connected pill labels, color-coded jack nuts and the twin-trace lane braid.</li>
         <li><b>Editable lane sounds</b> — click any lane, choose one of 35 voices (Drums / Synth / FX), audition it and draw notes per step.</li>
         <li><b>Per-lane sends</b> — every lane has independent <b>SEND 1</b> and <b>SEND 2</b> levels into the two audio outputs; defaults match the hardware split (CH1–4 → OUT 1, CH5–8 → OUT 2).</li>
-        <li><b>Standalone</b> — internal or external clock, 8 gates, master clock, reset, stereo buses and canonical <code>cavian-pattern-v2</code> patterns. Live ESP32 and Studio sync is planned.</li>
+        <li><b>Standalone + ESP32 live sync</b> — internal or external clock, 8 gates, master clock, reset, stereo buses and canonical <code>cavian-pattern-v2</code> patterns. Right-click → <b>ESP32 LINK</b> loads the live pattern bank, notes and voices from the board, or sends the VCV state back to the ESP32 without stopping transport.</li>
       </ul>
       <div class="hero-meta">
         <span>24 HP · 121.92 MM</span>
@@ -346,7 +346,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
       <div>
         <div class="num">VCV RACK + HARDWARE</div>
         <h3>One pattern format. Studio, ESP32 and Rack.</h3>
-        <p>Patterns use the canonical <code>cavian-pattern-v2</code> format and the shared portable audio engine. Download the Windows, macOS or Linux build from GitHub Releases, and explore the ESP32 hardware and browser Studio on the main LaneShift site.</p>
+        <p>Patterns use the canonical <code>cavian-pattern-v2</code> format and the shared portable audio engine. Right-click the module → <b>ESP32 LINK</b> to load live from the board (<code>cavian.local</code> by default) or send the VCV bank to it. Download the Windows, macOS or Linux build from GitHub Releases, and explore the ESP32 hardware and browser Studio on the main LaneShift site.</p>
       </div>
       <a class="btn primary" href="https://github.com/nikscave/Cavian-LaneShift/releases/latest" target="_blank" rel="noopener">Download the preview ↗</a>
     </article>
