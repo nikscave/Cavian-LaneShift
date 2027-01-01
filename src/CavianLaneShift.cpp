@@ -409,8 +409,8 @@ struct CavianLaneShift : Module {
       syncParamsFromPattern();
       noteEditStep = clamp(noteEditStep, 0, kSteps - 1);
     }
-    if (res.ok) INFO("ESP32 sync: %s", res.message.c_str());
-    else WARN("ESP32 sync: %s", res.message.c_str());
+    if (res.ok) INFO("Module sync: %s", res.message.c_str());
+    else WARN("Module sync: %s", res.message.c_str());
   }
 
   void syncActiveToTrack() {
@@ -1670,12 +1670,12 @@ struct Esp32HostField : ui::TextField {
 struct SetEsp32HostMenuItem : ui::MenuItem {
   CavianLaneShift* module = nullptr;
   explicit SetEsp32HostMenuItem(CavianLaneShift* m) : module(m) {
-    text = "Set ESP32 host...";
+    text = "Set module host...";
   }
   void onAction(const event::Action& e) override {
     if (!module) return;
     ui::Menu* menu = createMenu();
-    menu->addChild(createMenuLabel("ESP32 host (hostname or IP)"));
+    menu->addChild(createMenuLabel("Module host (hostname or IP)"));
     Esp32HostField* field = new Esp32HostField(module);
     menu->addChild(field);
     menu->addChild(createMenuLabel("Press Enter to save and connect"));
@@ -1867,7 +1867,7 @@ struct CavianLaneShiftWidget : ModuleWidget {
     }
 
     menu->addChild(new MenuSeparator());
-    menu->addChild(createMenuLabel("ESP32 LINK"));
+    menu->addChild(createMenuLabel("MODULE LINK"));
     menu->addChild(createMenuLabel(module->esp32Sync.statusLine()));
     menu->addChild(createMenuLabel("Host: " + module->esp32Host));
     {
@@ -1875,10 +1875,10 @@ struct CavianLaneShiftWidget : ModuleWidget {
       ui::MenuItem* connectItem = createMenuItem("Connect / test", "", [=]() { module->esp32Connect(); });
       connectItem->disabled = busy;
       menu->addChild(connectItem);
-      ui::MenuItem* loadItem = createMenuItem("Load live from ESP32", "", [=]() { module->esp32LoadLive(); });
+      ui::MenuItem* loadItem = createMenuItem("Load live from module", "", [=]() { module->esp32LoadLive(); });
       loadItem->disabled = busy;
       menu->addChild(loadItem);
-      ui::MenuItem* sendItem = createMenuItem("Send to ESP32", "", [=]() { module->esp32SendLive(); });
+      ui::MenuItem* sendItem = createMenuItem("Send to module", "", [=]() { module->esp32SendLive(); });
       sendItem->disabled = busy;
       menu->addChild(sendItem);
     }

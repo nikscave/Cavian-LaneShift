@@ -350,7 +350,7 @@ bool Esp32Client::ping(std::string* error, std::string* version) {
     return false;
   }
   if (r.status != 200) {
-    if (error) *error = "ESP32 HTTP " + std::to_string(r.status);
+    if (error) *error = "Module HTTP " + std::to_string(r.status);
     return false;
   }
   const std::string body = bodyText(r.body);
@@ -378,7 +378,7 @@ bool Esp32Client::loadLive(Esp32LiveState& out, std::string& error) {
   Pattern loaded;
   const DecodeResult res = decodePattern(patternResp.body.data(), patternResp.body.size(), loaded);
   if (!res.ok) {
-    error = "ESP32 returned an invalid pattern";
+    error = "Module returned an invalid pattern";
     return false;
   }
   out.pattern = loaded;

@@ -87,10 +87,10 @@ void Esp32Sync::workerLoop() {
       std::string err, version;
       res.ok = job.client.ping(&err, &version);
       if (res.ok) {
-        res.message = "ESP32 connected · " + job.client.host();
+        res.message = "Module connected · " + job.client.host();
         if (!version.empty()) res.message += " · " + version;
       } else {
-        res.message = "ESP32 unavailable · " + (err.empty() ? std::string("not connected") : err);
+        res.message = "Module unavailable · " + (err.empty() ? std::string("not connected") : err);
       }
     } else if (job.type == JobType::Load) {
       res.type = Esp32SyncResult::Type::Load;
@@ -100,11 +100,11 @@ void Esp32Sync::workerLoop() {
       if (res.ok) {
         res.state = std::move(state);
         std::ostringstream msg;
-        msg << "Loaded live from ESP32 · B" << (int)res.state.pattern.activeGroup + 1 << "·P"
+        msg << "Loaded live from module · B" << (int)res.state.pattern.activeGroup + 1 << "·P"
             << (int)res.state.pattern.activePreset + 1 << " · " << res.state.pattern.bpm << " BPM";
         res.message = msg.str();
       } else {
-        res.message = "ESP32 load failed · " + err;
+        res.message = "Module load failed · " + err;
       }
     } else if (job.type == JobType::Save) {
       res.type = Esp32SyncResult::Type::Save;
@@ -113,11 +113,11 @@ void Esp32Sync::workerLoop() {
       res.ok = notes && job.client.saveLive(job.pattern, notes, job.notes.size(), job.voices, job.track, err);
       if (res.ok) {
         std::ostringstream msg;
-        msg << "Sent to ESP32 · B" << (int)job.pattern.activeGroup + 1 << "·P"
+        msg << "Sent to module · B" << (int)job.pattern.activeGroup + 1 << "·P"
             << (int)job.pattern.activePreset + 1 << " · " << job.pattern.bpm << " BPM";
         res.message = msg.str();
       } else {
-        res.message = "ESP32 send failed · " + err;
+        res.message = "Module send failed · " + err;
       }
     }
 
@@ -135,9 +135,9 @@ void Esp32Sync::workerLoop() {
 
 std::string Esp32Sync::statusLine() const {
   std::lock_guard<std::mutex> lock(mutex_);
-  if (busy_.load()) return "ESP32 · working…";
+  if (busy_.load()) return "Module · working…";
   if (!message_.empty()) return message_;
-  return "ESP32 · " + host_ + " · not connected";
+  return "Module · " + host_ + " · not connected";
 }
 
 bool Esp32Sync::takeResult(Esp32SyncResult& out) {

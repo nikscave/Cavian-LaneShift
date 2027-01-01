@@ -2,9 +2,9 @@
 
 **A full 8-lane sequencer and synth for VCV Rack by [YourModulesMayVary](https://instagram.com/yourmodulesmayvary).**
 
-A native **24 HP** VCV Rack module based on the ESP32 LaneShift hardware. It runs standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses, and uses the same `cavian-pattern-v2` format as the ESP32 and browser Studio. Bidirectional **ESP32 live sync** loads the module from the board or sends the module state to the board from the right-click menu.
+A native **24 HP** VCV Rack module based on the ESP32 LaneShift hardware. It runs standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses, and uses the same `cavian-pattern-v2` format as the ESP32 and browser Studio. Bidirectional **module live sync** loads the module from the board or sends the module state to the board from the right-click menu.
 
-## Status: 2.4.1 — Legato Hold/Gate outputs (2.4.0: Track playback, swing/groove timing & full ESP32 live sync)
+## Status: 2.4.1 — Legato Hold/Gate outputs (2.4.0: Track playback, swing/groove timing & full module live sync)
 
 > Builds on 2.3.0 bidirectional live sync and the 2.2.1 Bank · Pattern matrix / hardware L3 redesign.
 
@@ -21,9 +21,9 @@ A native **24 HP** VCV Rack module based on the ESP32 LaneShift hardware. It run
   - Track configuration and position are saved in the Rack patch JSON. Selecting a Bank·Pattern manually leaves Track mode.
   - Live sync carries `/api/host/track` both ways; sending from VCV updates the ESP32 Track when the VCV Track has parts (an empty VCV Track does not wipe a device Track).
 - **Swing & groove timing:** per-step swing, global swing and groove range randomisation now delay lane triggers/gates/audio like the ESP32 (up to +50% of a step; negative offsets clamp to the grid). Hit-chance rolls remain shared across gate and audio triggering.
-- **Bidirectional ESP32 live sync (right-click → ESP32 LINK):**
-  - **Load live from ESP32** pulls the device’s live canonical pattern bank (all 64 patterns, swing, groove, loop flags, mutes, BPM, step type and active selection), the full 4 KB per-pattern notes matrix, lane voices and the current Track into VCV.
-  - **Send to ESP32** pushes the VCV pattern bank, notes matrix, voices and BPM (and Track parts when configured) to the device’s live state without changing transport, gate/sound outputs, Aura or FX settings.
+- **Bidirectional module live sync (right-click → MODULE LINK):**
+  - **Load live from module** pulls the device’s live canonical pattern bank (all 64 patterns, swing, groove, loop flags, mutes, BPM, step type and active selection), the full 4 KB per-pattern notes matrix, lane voices and the current Track into VCV.
+  - **Send to module** pushes the VCV pattern bank, notes matrix, voices and BPM (and Track parts when configured) to the device’s live state without changing transport, gate/sound outputs, Aura or FX settings.
   - **Connect / test** probes `/api/status`; the host defaults to `cavian.local` (mDNS) and can be changed to an IP or hostname in the menu. The host is saved per patch.
   - Requests run on a background worker thread, so HTTP never blocks the audio renderer. A small `ESP` indicator beside the status line shows offline / working / connected state.
   - ESP32 voices are mapped by name; voices not yet in the VCV engine stay on the module’s current voice. Hit-chance (probability) patterns are decoded, preserved and rolled during VCV playback.
