@@ -294,6 +294,7 @@ struct CavianLaneShift : Module {
   float resetPulse = 0.0f;
   float gatePulse[kAudioChannels] = {};
   bool gateIsTrigger[kAudioChannels] = {};
+  bool gateHold[kAudioChannels] = {};  // Hold/Gate output currently sustained high
   float lastSampleRate = 0.0f;
 
   // UI meters (written by audio thread, read by meter widget).
@@ -574,6 +575,7 @@ struct CavianLaneShift : Module {
   void triggerLaneNow(int c, bool gate, uint8_t step, uint8_t note) {
     outputs[GATE_OUTPUTS + c].setVoltage(10.f);
     gateIsTrigger[c] = !gate;
+    gateHold[c] = gate;
     gatePulse[c] = gate ? 0.f : 0.010f;
     audioEngine.triggerOne(step, c, gate, note, audioConfig.voices[c]);
   }
@@ -584,6 +586,7 @@ struct CavianLaneShift : Module {
       outputs[GATE_OUTPUTS + c].setVoltage(0.f);
       gatePulse[c] = 0.f;
       gateIsTrigger[c] = false;
+      gateHold[c] = false;
     }
     outputs[CLOCK_OUTPUT].setVoltage(0.f);
     masterClockPulse = 0.f;
@@ -638,6 +641,7 @@ struct CavianLaneShift : Module {
         outputs[GATE_OUTPUTS + c].setVoltage(0.f);
         gatePulse[c] = 0.f;
         gateIsTrigger[c] = false;
+        gateHold[c] = false;
         delayedFire[c] = DelayedLaneFire();
       }
       outputs[CLOCK_OUTPUT].setVoltage(0.f);
@@ -693,6 +697,7 @@ struct CavianLaneShift : Module {
               outputs[GATE_OUTPUTS + c].setVoltage(0.f);
               gateIsTrigger[c] = false;
               gatePulse[c] = 0.f;
+              gateHold[c] = false;
               continue;
             }
 
@@ -712,6 +717,7 @@ struct CavianLaneShift : Module {
             }
             swingPct = clamp(swingPct, -50, 50);
             const bool gate = value == kStepGate;
+            const bool keepHeldGate = gate && gateHold[c];
             const uint8_t note = getNote(c, currentStep);
             const double offsetSeconds = ((double)swingPct / 100.0) * stepSeconds;
             if (offsetSeconds <= 0.0) {
@@ -723,9 +729,14 @@ struct CavianLaneShift : Module {
               fire.step = (uint8_t)currentStep;
               fire.note = note;
               fire.delay = (float)offsetSeconds;
-              outputs[GATE_OUTPUTS + c].setVoltage(0.f);
-              gateIsTrigger[c] = false;
-              gatePulse[c] = 0.f;
+              if (!keepHeldGate) {
+                // Release only when the previous step was not already holding
+                // this lane. Consecutive Hold steps stay continuously high.
+                outputs[GATE_OUTPUTS + c].setVoltage(0.f);
+                gateIsTrigger[c] = false;
+                gatePulse[c] = 0.f;
+                gateHold[c] = false;
+              }
             }
           }
 

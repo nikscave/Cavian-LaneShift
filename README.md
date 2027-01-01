@@ -4,7 +4,7 @@
 
 A native **24 HP** VCV Rack module based on the ESP32 LaneShift hardware. It runs standalone with its own clock, pattern memory, 8 gate/trigger outputs, master clock, reset and two routable audio buses, and uses the same `cavian-pattern-v2` format as the ESP32 and browser Studio. Bidirectional **ESP32 live sync** loads the module from the board or sends the module state to the board from the right-click menu.
 
-## Status: 2.4.0 — Track playback, swing/groove timing & full ESP32 live sync
+## Status: 2.4.1 — Legato Hold/Gate outputs (2.4.0: Track playback, swing/groove timing & full ESP32 live sync)
 
 > Builds on 2.3.0 bidirectional live sync and the 2.2.1 Bank · Pattern matrix / hardware L3 redesign.
 
