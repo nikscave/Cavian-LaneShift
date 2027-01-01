@@ -285,16 +285,16 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
 <header class="hero">
   <div class="wrap hero-grid">
     <div>
-      <div class="kicker">YourModulesMayVary · native VCV Rack module · v2.4.2 preview</div>
-      <h1>Cavian LaneShift <span>24 HP. 8 lanes. 35 voices.</span></h1>
-      <p class="lede">A standalone 8-lane sequencer and synth for VCV Rack using the LaneShift hardware panel design. Choose banks and patterns from the <b>BANK · PATTERN</b> matrix, edit each lane’s voice, mute, audition and per-step pitch, then set OUT 1 / OUT 2 sends.</p>
+      <div class="kicker">YourModulesMayVary · VCV Rack module · v2.4.2 preview</div>
+      <h1>Cavian LaneShift <span>24 HP · 8 lanes · 35 voices</span></h1>
+      <p class="lede">A standalone 8-lane sequencer and synth for VCV Rack with the LaneShift hardware panel design. Pick Banks and Patterns, edit each lane’s voice and notes, and set OUT 1 / OUT 2 sends.</p>
       <ul class="checks">
-        <li><b>LaneShift navigation</b> — no legacy Group/Preset knobs. The <b>BANK · PATTERN</b> pill shows <code>B1 · P1</code> with an 8×8 matrix icon and opens a Bank → Pattern selector (this preview opens the full 8×8 matrix).</li>
-        <li><b>Hardware styling</b> — Barlow Condensed labels, IBM Plex Mono readouts, two-bar mark, connected pill labels, color-coded jack nuts and the twin-trace lane braid.</li>
-        <li><b>Editable lane sounds</b> — click any lane, choose one of 35 voices (Drums / Synth / FX), audition it and draw notes per step.</li>
-        <li><b>Per-lane sends</b> — every lane has independent <b>SEND 1</b> and <b>SEND 2</b> levels into the two audio outputs; defaults match the hardware split (CH1–4 → OUT 1, CH5–8 → OUT 2).</li>
-        <li><b>Tracks + swing/groove timing</b> — ordered Bank·Pattern parts with repeats, loop/stop-at-end and per-step swing/groove delay matching the ESP32 patterns.</li>
-        <li><b>Standalone + full module live sync</b> — internal or external clock, 8 gates, master clock, reset, stereo buses and canonical <code>cavian-pattern-v2</code> patterns. Right-click → <b>MODULE LINK</b> loads/sends the live pattern bank, notes, voices and Track; the TRACK menu adds ordered parts, repeats and loop/stop playback between Banks and Patterns.</li>
+        <li><b>LaneShift navigation</b> — no Group/Preset knobs. The <b>BANK · PATTERN</b> pill shows <code>B1 · P1</code> with an 8×8 matrix icon and opens the Bank → Pattern selector (this preview opens the full matrix).</li>
+        <li><b>Hardware styling</b> — Barlow Condensed labels, IBM Plex Mono readouts, two-bar mark, pill labels, color-coded jack nuts and twin-trace braid.</li>
+        <li><b>Editable lane sounds</b> — click a lane, choose one of 35 voices (Drums / Synth / FX), audition it and draw notes per step.</li>
+        <li><b>Per-lane sends</b> — independent <b>SEND 1</b> / <b>SEND 2</b> levels into two audio outputs; defaults match the module split (CH1–4 → OUT 1, CH5–8 → OUT 2).</li>
+        <li><b>Track + swing</b> — ordered Bank·Pattern parts with repeats, loop/stop and per-step swing/groove matching the module.</li>
+        <li><b>Standalone + live sync</b> — internal or external clock, 8 gates, master clock, reset, stereo buses and canonical <code>cavian-pattern-v2</code> patterns. Right-click → <b>MODULE LINK</b> loads or sends the pattern bank, notes, voices and Track.</li>
       </ul>
       <div class="hero-meta">
         <span>24 HP · 121.92 MM</span>
@@ -304,7 +304,7 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
         <span>ROUTABLE OUT 1 / OUT 2</span>
       </div>
       <div class="hero-note">
-        <b>Interactive panel preview.</b> Click a pad to cycle Off → Trigger → Gate, drag to paint, click a lane name to select it, right-click a lane to mute, drag a bar to set a note. <b>BANK · PATTERN</b> opens the 8×8 matrix; the <b>VOICE</b> button opens the voice library. The actual plugin draws the same controls with native Rack widgets, the same fonts and the shared C++ audio engine.
+        <b>Interactive preview.</b> Click a pad to cycle Off → Trigger → Gate, drag to paint, click a lane name to select it, right-click a lane to mute, drag a bar for notes. <b>BANK · PATTERN</b> opens the matrix; <b>VOICE</b> opens the voice library. The plugin uses native Rack widgets, the same fonts and the shared C++ audio engine.
       </div>
     </div>
 
@@ -331,23 +331,23 @@ footer { border-top: 1px solid var(--line-soft); padding: 22px 0 34px; color: va
     <article class="card">
       <div class="num">01 / PANEL</div>
       <h3>Dense 24 HP panel</h3>
-      <p>Grid, lane gutter, status display, lane editor and dual-output patch bay fit in 121.92 mm. Labels are drawn at runtime with NanoVG, with custom dark knobs, an illuminated Run button and color-coded jack nuts for clock, reset, gates and OUT 1 / OUT 2.</p>
+      <p>Grid, lane gutter, status, lane editor and dual-output patch bay in 121.92 mm. Labels use runtime NanoVG, with custom dark knobs, an illuminated Run button and color-coded jack nuts.</p>
     </article>
     <article class="card">
       <div class="num">02 / SOUND</div>
       <h3>Voices, notes, sends</h3>
-      <p>Pick a voice for the selected lane, audition it, edit its 8-step pitch strip, set SEND 1 / SEND 2, and watch the OUT 1 / OUT 2 meters. Defaults match the ESP32 split routing; right-click a SEND knob to reset it.</p>
+      <p>Choose a voice for the selected lane, audition it, edit its 8-step pitch strip, set SEND 1 / SEND 2 and watch both meters. Right-click a SEND knob to reset to the module split defaults.</p>
     </article>
     <article class="card">
       <div class="num">03 / BRAND</div>
       <h3>YourModulesMayVary</h3>
-      <p>Cavian LaneShift is a YourModulesMayVary module. Follow <a href="https://instagram.com/yourmodulesmayvary" target="_blank" rel="noopener">@yourmodulesmayvary</a> on Instagram for builds, demos and new modules.</p>
+      <p>Cavian LaneShift is a YourModulesMayVary module. Follow <a href="https://instagram.com/yourmodulesmayvary" target="_blank" rel="noopener">@yourmodulesmayvary</a> on Instagram.</p>
     </article>
     <article class="card wide">
       <div>
         <div class="num">VCV RACK + HARDWARE</div>
-        <h3>One pattern format. Studio, ESP32 and Rack.</h3>
-        <p>Patterns use the canonical <code>cavian-pattern-v2</code> format and the shared portable audio engine. Right-click the module → <b>MODULE LINK</b> to load live from the module (<code>cavian.local</code> by default) or send the VCV bank to the module. Download the Windows, macOS or Linux build from GitHub Releases, and explore the ESP32 hardware and browser Studio on the main LaneShift site.</p>
+        <h3>One pattern format across Studio, module and Rack</h3>
+        <p>Patterns use canonical <code>cavian-pattern-v2</code> and the shared portable audio engine. Right-click → <b>MODULE LINK</b> to load from or send to the module (default <code>cavian.local</code>). Download Windows, macOS or Linux builds from GitHub Releases; try the hardware and Studio on the main LaneShift site.</p>
       </div>
       <a class="btn primary" href="https://github.com/nikscave/Cavian-LaneShift/releases/latest" target="_blank" rel="noopener">Download the preview ↗</a>
     </article>
