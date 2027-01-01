@@ -76,6 +76,8 @@ make dist RACK_DIR=Rack-SDK
 
 The plugin archive is written to `dist/CavianLaneShift-<version>-<arch>.vcvplugin`.
 
+Pushing a `v*` tag builds all four platforms and publishes a GitHub release with the `.vcvplugin` files.
+
 ### Core tests (no Rack needed)
 
 ```sh
