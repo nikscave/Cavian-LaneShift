@@ -66,7 +66,12 @@ int main(int argc, char** argv) {
   assert(initial.hasVoices && initial.voiceIndices[0] == (int)AudioVoice::Kick &&
          initial.voiceIndices[1] == (int)AudioVoice::Snare &&
          initial.voiceIndices[2] == (int)AudioVoice::Clap);
-  printf("esp32 ping + live pattern/notes/voices load: OK\n");
+  assert(initial.hasTrack && initial.track.count == 2 && !initial.track.enabled &&
+         initial.track.loopAll && initial.track.parts[0].group == 0 &&
+         initial.track.parts[0].preset == 1 && initial.track.parts[0].repeat == 2 &&
+         initial.track.parts[1].group == 2 && initial.track.parts[1].preset == 5 &&
+         initial.track.parts[1].repeat == 3);
+  printf("esp32 ping + live pattern/notes/voices/track load: OK\n");
 
   // Mutate and push VCV -> ESP32 live state.
   Pattern send = initial.pattern;
@@ -96,8 +101,16 @@ int main(int argc, char** argv) {
   const AudioVoice voices[kAudioChannels] = {
       AudioVoice::Sub, AudioVoice::Acid, AudioVoice::Reese, AudioVoice::Pluck,
       AudioVoice::Piano, AudioVoice::Strings, AudioVoice::Choir, AudioVoice::Zap};
-  assert(client.saveLive(send, notes, sizeof(notes), voices, err));
-  printf("esp32 VCV -> live pattern/notes/voices save: OK\n");
+  Track sendTrack;
+  sendTrack.enabled = true;
+  sendTrack.loopAll = false;
+  sendTrack.addPart(0, 0, 1);
+  sendTrack.addPart(3, 4, 4);
+  sendTrack.addPart(7, 7, 2);
+  sendTrack.index = 1;
+  sendTrack.pass = 2;
+  assert(client.saveLive(send, notes, sizeof(notes), voices, sendTrack, err));
+  printf("esp32 VCV -> live pattern/notes/voices/track save: OK\n");
 
   Esp32LiveState pushed;
   assert(client.loadLive(pushed, err));
@@ -113,7 +126,15 @@ int main(int argc, char** argv) {
   assert(pushed.voiceIndices[5] == (int)AudioVoice::Strings);
   assert(pushed.voiceIndices[6] == (int)AudioVoice::Choir);
   assert(pushed.voiceIndices[7] == (int)AudioVoice::Zap);
-  printf("esp32 round-trip pattern/notes/voices equality: OK\n");
+  assert(pushed.hasTrack && pushed.track.enabled && !pushed.track.loopAll &&
+         pushed.track.count == 3 && pushed.track.index == 1 && pushed.track.pass == 2 &&
+         pushed.track.parts[0].group == 0 && pushed.track.parts[0].preset == 0 &&
+         pushed.track.parts[0].repeat == 1 &&
+         pushed.track.parts[1].group == 3 && pushed.track.parts[1].preset == 4 &&
+         pushed.track.parts[1].repeat == 4 &&
+         pushed.track.parts[2].group == 7 && pushed.track.parts[2].preset == 7 &&
+         pushed.track.parts[2].repeat == 2);
+  printf("esp32 round-trip pattern/notes/voices/track equality: OK\n");
 
   // Save the audio JSON helper contract too.
   const std::string aj = esp32AudioJson(voices, send.bpm);

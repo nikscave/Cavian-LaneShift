@@ -61,4 +61,31 @@ void advanceLoop(Pattern& pattern) {
   pattern.activePreset = p;
 }
 
+bool advanceTrackCycle(Track& track, Pattern& pattern) {
+  if (!track.enabled || track.count == 0) return false;
+  track.clamp();
+  const TrackPart& cur = track.parts[track.index];
+  if ((uint16_t)(track.pass + 1) < cur.repeat) {
+    track.pass++;
+  } else {
+    uint16_t next = track.index + 1;
+    bool stopAfter = false;
+    if (next >= track.count) {
+      next = 0;
+      if (!track.loopAll) stopAfter = true;
+    }
+    track.index = next;
+    track.pass = 0;
+    if (stopAfter) {
+      pattern.activeGroup = track.parts[0].group;
+      pattern.activePreset = track.parts[0].preset;
+      return true;
+    }
+  }
+  const TrackPart& part = track.parts[track.index];
+  pattern.activeGroup = part.group;
+  pattern.activePreset = part.preset;
+  return false;
+}
+
 }  // namespace cavian

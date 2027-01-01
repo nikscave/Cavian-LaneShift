@@ -207,6 +207,33 @@ void testLoopProgression() {
   printf("loop progression: OK\n");
 }
 
+void testTrackAdvance() {
+  Pattern p;
+  p.reset();
+  Track t;
+  t.enabled = true;
+  t.loopAll = false;
+  t.addPart(0, 0, 2);
+  t.addPart(3, 4, 1);
+  assert(t.count == 2);
+  assert(!advanceTrackCycle(t, p));  // part 0 pass 0 -> pass 1
+  assert(t.index == 0 && t.pass == 1 && p.activeGroup == 0 && p.activePreset == 0);
+  assert(!advanceTrackCycle(t, p));  // part 0 finished -> part 1
+  assert(t.index == 1 && t.pass == 0 && p.activeGroup == 3 && p.activePreset == 4);
+  assert(advanceTrackCycle(t, p));   // part 1 finished, stop after rewinding
+  assert(t.index == 0 && t.pass == 0 && p.activeGroup == 0 && p.activePreset == 0);
+  // Loop-all wraps without stopping.
+  t.loopAll = true;
+  t.index = 1;
+  t.pass = 0;
+  assert(!advanceTrackCycle(t, p));
+  assert(t.index == 0 && t.pass == 0);
+  // Disabled track is a no-op for the caller's loop path.
+  t.enabled = false;
+  assert(!advanceTrackCycle(t, p));
+  printf("track advance: OK\n");
+}
+
 void testSendRouting() {
   HostAudioConfig cfg = defaultHostAudioConfig();
   assert(cfg.send1[0] > 0.79f && cfg.send2[0] == 0.f);
@@ -294,6 +321,7 @@ int main() {
   testLegacyFixture();
   testStepCycle();
   testLoopProgression();
+  testTrackAdvance();
   testSendRouting();
   testAudioEngine();
   printf("cavian laneshift core tests: OK\n");

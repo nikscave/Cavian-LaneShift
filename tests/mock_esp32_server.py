@@ -64,6 +64,11 @@ STATE = {
     "audio_posts": [],
     "pattern_puts": 0,
     "notes_puts": 0,
+    "track": {
+        "enabled": False, "loopAll": True, "index": 0, "pass": 0,
+        "count": 2, "configRev": 3,
+        "parts": [{"g": 0, "p": 1, "repeat": 2}, {"g": 2, "p": 5, "repeat": 3}],
+    },
 }
 # Make the initial notes distinctive.
 notes = bytearray(STATE["notes"])
@@ -94,6 +99,8 @@ class Handler(BaseHTTPRequestHandler):
             self._send(200, STATE["pattern"], "application/octet-stream")
         elif path == "/api/host/notes":
             self._send(200, STATE["notes"], "application/octet-stream")
+        elif path == "/api/host/track":
+            self._send(200, json.dumps({"ok": True, "track": STATE["track"]}))
         elif path == "/api/host/state":
             self._send(200, json.dumps({
                 "ok": True, "type": "host_live_state", "bpm": STATE["bpm"],
@@ -127,7 +134,44 @@ class Handler(BaseHTTPRequestHandler):
         n = int(self.headers.get("Content-Length", "0"))
         body = self.rfile.read(n) if n else b"{}"
         path = self.path.split("?")[0]
-        if path == "/api/host/audio":
+        if path == "/api/host/track":
+            try:
+                doc = json.loads(body.decode())
+            except Exception:
+                self._send(400, json.dumps({"ok": False, "error": "bad json"}))
+                return
+            parts = []
+            if isinstance(doc.get("parts"), list):
+                for item in doc["parts"]:
+                    if not isinstance(item, dict):
+                        continue
+                    g = int(item.get("g", 0))
+                    p = int(item.get("p", 0))
+                    rep = max(1, min(999, int(item.get("repeat", 1))))
+                    if 0 <= g <= 7 and 0 <= p <= 7:
+                        parts.append({"g": g, "p": p, "repeat": rep})
+            track = STATE["track"]
+            track["parts"] = parts
+            track["count"] = len(parts)
+            if isinstance(doc.get("enabled"), bool):
+                track["enabled"] = bool(doc["enabled"] and parts)
+            if isinstance(doc.get("loopAll"), bool):
+                track["loopAll"] = bool(doc["loopAll"])
+            if parts:
+                if isinstance(doc.get("index"), int):
+                    track["index"] = max(0, min(len(parts) - 1, doc["index"]))
+                if isinstance(doc.get("pass"), int):
+                    rep = parts[track["index"]]["repeat"]
+                    track["pass"] = max(0, min(rep - 1, doc["pass"]))
+                else:
+                    track["pass"] = 0
+            else:
+                track["enabled"] = False
+                track["index"] = 0
+                track["pass"] = 0
+            track["configRev"] += 1
+            self._send(200, json.dumps({"ok": True, "track": track}))
+        elif path == "/api/host/audio":
             try:
                 doc = json.loads(body.decode())
             except Exception:

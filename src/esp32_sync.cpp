@@ -46,13 +46,15 @@ void Esp32Sync::load() {
   enqueue(std::move(job));
 }
 
-void Esp32Sync::save(const Pattern& pattern, const uint8_t* notes, const AudioVoice* voices) {
+void Esp32Sync::save(const Pattern& pattern, const uint8_t* notes, const AudioVoice* voices,
+                     const Track& track) {
   Job job;
   job.type = JobType::Save;
   job.client.setHost(host());
   job.pattern = pattern;
   if (notes) job.notes.assign(notes, notes + kEsp32NotesBytes);
   for (int c = 0; c < kAudioChannels; c++) job.voices[c] = voices ? voices[c] : AudioVoice::Kick;
+  job.track = track;
   enqueue(std::move(job));
 }
 
@@ -108,7 +110,7 @@ void Esp32Sync::workerLoop() {
       res.type = Esp32SyncResult::Type::Save;
       std::string err;
       const uint8_t* notes = job.notes.size() == kEsp32NotesBytes ? job.notes.data() : nullptr;
-      res.ok = notes && job.client.saveLive(job.pattern, notes, job.notes.size(), job.voices, err);
+      res.ok = notes && job.client.saveLive(job.pattern, notes, job.notes.size(), job.voices, job.track, err);
       if (res.ok) {
         std::ostringstream msg;
         msg << "Sent to ESP32 · B" << (int)job.pattern.activeGroup + 1 << "·P"

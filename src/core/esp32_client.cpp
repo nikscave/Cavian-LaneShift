@@ -398,6 +398,14 @@ bool Esp32Client::loadLive(Esp32LiveState& out, std::string& error) {
     }
   }
 
+  // Track state (ordered Bank·Pattern parts) is optional for older firmware.
+  HttpResponse trackResp;
+  std::string trackErr;
+  if (httpRequest(host_, port_, "GET", "/api/host/track", nullptr, 0, "", trackResp, trackErr) &&
+      trackResp.status == 200) {
+    if (parseEsp32TrackJson(bodyText(trackResp.body), out.track)) out.hasTrack = true;
+  }
+
   // Voices/settings come from /api/host/state; unknown voices stay unset.
   HttpResponse stateResp;
   std::string stateErr;
@@ -420,7 +428,7 @@ bool Esp32Client::loadLive(Esp32LiveState& out, std::string& error) {
 }
 
 bool Esp32Client::saveLive(const Pattern& pattern, const uint8_t* notes, size_t notesLen,
-                           const AudioVoice* voices, std::string& error) {
+                           const AudioVoice* voices, const Track& track, std::string& error) {
   if (!notes || notesLen != kEsp32NotesBytes) {
     error = "notes matrix must be 4096 bytes";
     return false;
@@ -463,6 +471,19 @@ bool Esp32Client::saveLive(const Pattern& pattern, const uint8_t* notes, size_t 
   if (r.status != 200) {
     error = "audio POST HTTP " + std::to_string(r.status);
     return false;
+  }
+  // Only send Track config when VCV actually has a Track; an empty VCV Track
+  // must not wipe/replace an arrangement already stored on the ESP32.
+  if (track.count > 0) {
+    const std::string trackJson = esp32TrackJson(track);
+    if (!httpRequest(host_, port_, "POST", "/api/host/track",
+                     (const uint8_t*)trackJson.data(), trackJson.size(), "application/json", r, error)) {
+      return false;
+    }
+    if (r.status != 200) {
+      error = "track POST HTTP " + std::to_string(r.status);
+      return false;
+    }
   }
   error.clear();
   return true;
@@ -528,6 +549,118 @@ bool parseJsonStringArray(const std::string& json, const std::string& key, std::
     out.push_back(value);
   }
   return false;
+}
+
+std::string esp32TrackJson(const Track& in) {
+  Track t = in;
+  t.clamp();
+  std::ostringstream out;
+  out << "{\"enabled\":" << (t.enabled && t.count > 0 ? "true" : "false")
+      << ",\"loopAll\":" << (t.loopAll ? "true" : "false")
+      << ",\"index\":" << (int)t.index
+      << ",\"pass\":" << (int)t.pass
+      << ",\"parts\":[";
+  for (uint16_t i = 0; i < t.count; i++) {
+    if (i) out << ",";
+    out << "{\"g\":" << (int)t.parts[i].group
+        << ",\"p\":" << (int)t.parts[i].preset
+        << ",\"repeat\":" << (int)t.parts[i].repeat << "}";
+  }
+  out << "]}";
+  return out.str();
+}
+
+bool parseEsp32TrackJson(const std::string& json, Track& out) {
+  out.clear();
+  const std::string quotedTrack = "\"track\"";
+  size_t pos = json.find(quotedTrack);
+  if (pos != std::string::npos) {
+    pos = json.find('{', pos + quotedTrack.size());
+  } else {
+    pos = json.find('{');
+  }
+  if (pos == std::string::npos) return false;
+  // Isolate the track object (balanced braces, including its parts array).
+  int depth = 0;
+  size_t end = pos;
+  bool inString = false;
+  for (; end < json.size(); end++) {
+    const char ch = json[end];
+    if (ch == '"' && (end == 0 || json[end - 1] != '\\')) inString = !inString;
+    if (inString) continue;
+    if (ch == '{') depth++;
+    else if (ch == '}') {
+      depth--;
+      if (depth == 0) { end++; break; }
+    }
+  }
+  if (end <= pos) return false;
+  const std::string obj = json.substr(pos, end - pos);
+
+  auto boolField = [&](const char* key, bool fallback) {
+    const std::string needle = std::string("\"") + key + "\"";
+    const size_t p = obj.find(needle);
+    if (p == std::string::npos) return fallback;
+    const size_t colon = obj.find(':', p + needle.size());
+    if (colon == std::string::npos) return fallback;
+    size_t v = colon + 1;
+    while (v < obj.size() && std::isspace((unsigned char)obj[v])) v++;
+    if (obj.compare(v, 4, "true") == 0) return true;
+    if (obj.compare(v, 5, "false") == 0) return false;
+    return fallback;
+  };
+  auto intField = [&](const char* key, int fallback) {
+    const std::string needle = std::string("\"") + key + "\"";
+    const size_t p = obj.find(needle);
+    if (p == std::string::npos) return fallback;
+    const size_t colon = obj.find(':', p + needle.size());
+    if (colon == std::string::npos) return fallback;
+    char* endPtr = nullptr;
+    const long v = std::strtol(obj.c_str() + colon + 1, &endPtr, 10);
+    if (endPtr == obj.c_str() + colon + 1) return fallback;
+    return (int)v;
+  };
+
+  out.enabled = boolField("enabled", false);
+  out.loopAll = boolField("loopAll", true);
+  out.index = (uint16_t)std::max(0, intField("index", 0));
+  out.pass = (uint16_t)std::max(0, intField("pass", 0));
+  out.configRev = (uint32_t)std::max(0, intField("configRev", 0));
+
+  const size_t partsKey = obj.find("\"parts\"");
+  const size_t arrStart = partsKey == std::string::npos ? std::string::npos : obj.find('[', partsKey);
+  if (arrStart != std::string::npos) {
+    size_t p = arrStart + 1;
+    while (p < obj.size() && out.count < kMaxTrackParts) {
+      const size_t brace = obj.find('{', p);
+      const size_t closeArr = obj.find(']', p);
+      if (brace == std::string::npos || (closeArr != std::string::npos && closeArr < brace)) break;
+      const size_t braceEnd = obj.find('}', brace + 1);
+      if (braceEnd == std::string::npos) break;
+      const std::string partObj = obj.substr(brace, braceEnd - brace + 1);
+      auto partInt = [&](const char* key, int fallback) {
+        const std::string needle = std::string("\"") + key + "\"";
+        const size_t kp = partObj.find(needle);
+        if (kp == std::string::npos) return fallback;
+        const size_t colon = partObj.find(':', kp + needle.size());
+        if (colon == std::string::npos) return fallback;
+        char* ep = nullptr;
+        const long v = std::strtol(partObj.c_str() + colon + 1, &ep, 10);
+        if (ep == partObj.c_str() + colon + 1) return fallback;
+        return (int)v;
+      };
+      TrackPart part;
+      const int g = std::max(0, std::min(7, partInt("g", 0)));
+      const int pr = std::max(0, std::min(7, partInt("p", 0)));
+      part.group = (uint8_t)g;
+      part.preset = (uint8_t)pr;
+      part.repeat = (uint16_t)std::max(1, std::min(999, partInt("repeat", 1)));
+      out.parts[out.count++] = part;
+      p = braceEnd + 1;
+    }
+  }
+  out.clamp();
+  return true;
 }
 
 }  // namespace cavian

@@ -1,7 +1,7 @@
 {
   "slug": "CavianLaneShift",
   "name": "Cavian LaneShift",
-  "version": "2.3.0",
+  "version": "2.4.0",
   "license": "GPL-3.0-or-later",
   "brand": "YourModulesMayVary",
   "author": "YourModulesMayVary",
@@ -15,7 +15,7 @@
     {
       "slug": "CavianLaneShift",
       "name": "LaneShift",
-      "description": "8-lane, 8-step polymetric sequencer and synth with 8 banks, 8 patterns, 8 gate outputs, master clock, reset, stereo audio, and standalone or bidirectional ESP32 live sync",
+      "description": "8-lane, 8-step polymetric sequencer and synth with 8 banks, 8 patterns, 8 gate outputs, master clock, reset, stereo audio, and standalone or Tracks, swing/groove playback, bidirectional ESP32 live sync",
       "tags": ["Sequencer", "Clock"]
     }
   ]

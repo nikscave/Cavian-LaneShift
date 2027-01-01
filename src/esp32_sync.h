@@ -10,6 +10,7 @@
 #include <vector>
 
 #include "core/esp32_client.h"
+#include "core/track.h"
 
 namespace cavian {
 
@@ -31,7 +32,7 @@ class Esp32Sync {
 
   void ping();
   void load();
-  void save(const Pattern& pattern, const uint8_t* notes, const AudioVoice* voices);
+  void save(const Pattern& pattern, const uint8_t* notes, const AudioVoice* voices, const Track& track);
 
   bool busy() const { return busy_.load(); }
   bool connected() const { return connected_.load(); }
@@ -48,6 +49,7 @@ class Esp32Sync {
     Pattern pattern;
     std::vector<uint8_t> notes;
     AudioVoice voices[kAudioChannels] = {};
+    Track track;
   };
 
   void enqueue(Job&& job);

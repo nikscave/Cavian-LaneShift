@@ -18,6 +18,7 @@
 #include "core/audio_engine.h"
 #include "core/lane_shift_core.h"
 #include "core/pattern.h"
+#include "core/track.h"
 #include "esp32_sync.h"
 
 namespace {
@@ -271,6 +272,7 @@ struct CavianLaneShift : Module {
   };
 
   Pattern pattern;
+  Track track;
   uint8_t patternNotes[kGroups][kPresets][kChannels][kSteps];
   AudioEngine audioEngine;
   HostAudioConfig audioConfig;
@@ -286,6 +288,7 @@ struct CavianLaneShift : Module {
   int noteEditStep = 0;
   uint32_t stepCount = 0;
   uint32_t probRng = 0x9E3779B9u;
+  uint32_t grooveRng = 0x7F4A7C15u;
   double phase = 0.0;
   float masterClockPulse = 0.0f;
   float resetPulse = 0.0f;
@@ -301,6 +304,15 @@ struct CavianLaneShift : Module {
   bool isDragging = false;
   uint8_t dragValue = 0;
   bool dragVisited[kAudioChannels][kSteps] = {};
+
+  struct DelayedLaneFire {
+    bool active = false;
+    bool gate = false;
+    uint8_t step = 0;
+    uint8_t note = 60;
+    float delay = 0.f;
+  };
+  DelayedLaneFire delayedFire[kAudioChannels];
 
   CavianLaneShift() {
     config(PARAMS_LEN, INPUTS_LEN, OUTPUTS_LEN, LIGHTS_LEN);
@@ -324,6 +336,7 @@ struct CavianLaneShift : Module {
     configLight(RUN_LIGHT, "Running");
 
     pattern.reset();
+    track.clear();
     // VCV default: when Group loops is enabled, include all 8 banks (the
     // shared hardware defaults only mark banks 1-2 to preserve legacy files).
     for (int g = 0; g < kGroups; g++) pattern.groupLoops[g] = 1;
@@ -360,7 +373,7 @@ struct CavianLaneShift : Module {
   void esp32Connect() { esp32Sync.ping(); }
   void esp32LoadLive() { esp32Sync.load(); }
   void esp32SendLive() {
-    esp32Sync.save(pattern, reinterpret_cast<const uint8_t*>(patternNotes), audioConfig.voices);
+    esp32Sync.save(pattern, reinterpret_cast<const uint8_t*>(patternNotes), audioConfig.voices, track);
   }
 
   void applyEsp32Result() {
@@ -384,6 +397,14 @@ struct CavianLaneShift : Module {
           if (vi >= 0 && vi < (int)AudioVoice::Count) audioConfig.voices[c] = (AudioVoice)vi;
         }
       }
+      if (res.state.hasTrack) {
+        track = res.state.track;
+        track.clamp();
+      }
+      if (track.enabled && track.count > 0) {
+        syncActiveToTrack();
+        clearPendingFires();
+      }
       syncParamsFromPattern();
       noteEditStep = clamp(noteEditStep, 0, kSteps - 1);
     }
@@ -391,7 +412,89 @@ struct CavianLaneShift : Module {
     else WARN("ESP32 sync: %s", res.message.c_str());
   }
 
+  void syncActiveToTrack() {
+    if (!track.enabled || track.count == 0) return;
+    track.clamp();
+    const TrackPart& part = track.parts[track.index];
+    pattern.activeGroup = part.group;
+    pattern.activePreset = part.preset;
+  }
+
+  void trackAddCurrent() {
+    if (track.count >= kMaxTrackParts) return;
+    track.addPart(pattern.activeGroup, pattern.activePreset, 1);
+    if (track.count == 1) {
+      track.enabled = true;
+      track.index = 0;
+      track.pass = 0;
+    }
+    track.clamp();
+    if (track.enabled) syncActiveToTrack();
+  }
+
+  void trackToggle(bool on) {
+    if (!on) {
+      track.enabled = false;
+      return;
+    }
+    if (track.count == 0) return;
+    track.enabled = true;
+    track.index = 0;
+    track.pass = 0;
+    track.clamp();
+    syncActiveToTrack();
+    clearPendingFires();
+  }
+
+  void trackRemove(int i) {
+    if (i < 0 || i >= track.count) return;
+    for (int j = i; j + 1 < track.count; j++) track.parts[j] = track.parts[j + 1];
+    track.count--;
+    if (track.count == 0) {
+      track.enabled = false;
+      track.index = 0;
+      track.pass = 0;
+      return;
+    }
+    if (i < track.index) track.index--;
+    else if (track.index >= track.count) track.index = track.count - 1;
+    track.pass = 0;
+    track.clamp();
+    syncActiveToTrack();
+  }
+
+  void trackMove(int i, int dir) {
+    const int j = i + dir;
+    if (i < 0 || i >= track.count || j < 0 || j >= track.count) return;
+    std::swap(track.parts[i], track.parts[j]);
+    if (track.index == i) track.index = j;
+    else if (track.index == j) track.index = i;
+    syncActiveToTrack();
+  }
+
+  void trackAdjustRepeat(int i, int delta) {
+    if (i < 0 || i >= track.count) return;
+    TrackPart& part = track.parts[i];
+    const int rep = clamp((int)part.repeat + delta, 1, (int)kMaxTrackRepeat);
+    part.repeat = (uint16_t)rep;
+    if (track.index == i && track.pass >= part.repeat) track.pass = part.repeat - 1;
+  }
+
+  void trackClear() {
+    track.clear();
+    clearPendingFires();
+  }
+
+  // Advances at an 8-step boundary. Returns true when a non-looping Track
+  // finished and the transport should stop without firing the next step.
+  bool advancePlaybackCycle() {
+    if (track.enabled && track.count > 0) return advanceTrackCycle(track, pattern);
+    advanceLoop(pattern);
+    return false;
+  }
+
   void selectPattern(int bank, int preset) {
+    if (track.enabled) track.enabled = false;
     pattern.activeGroup = (uint8_t)clamp(bank, 0, kGroups - 1);
     pattern.activePreset = (uint8_t)clamp(preset, 0, kPresets - 1);
   }
@@ -464,7 +567,19 @@ struct CavianLaneShift : Module {
     pattern.cave[pattern.activeGroup][pattern.activePreset][channel][step] = kStepOff;
   }
 
+  void clearPendingFires() {
+    for (int c = 0; c < kAudioChannels; c++) delayedFire[c] = DelayedLaneFire();
+  }
+
+  void triggerLaneNow(int c, bool gate, uint8_t step, uint8_t note) {
+    outputs[GATE_OUTPUTS + c].setVoltage(10.f);
+    gateIsTrigger[c] = !gate;
+    gatePulse[c] = gate ? 0.f : 0.010f;
+    audioEngine.triggerOne(step, c, gate, note, audioConfig.voices[c]);
+  }
+
   void clearGates() {
+    clearPendingFires();
     for (int c = 0; c < kAudioChannels; c++) {
       outputs[GATE_OUTPUTS + c].setVoltage(0.f);
       gatePulse[c] = 0.f;
@@ -490,6 +605,7 @@ struct CavianLaneShift : Module {
         currentStep = -1;
         phase = 0.0;
         stepCount = 0;
+        if (track.enabled && track.count > 0) syncActiveToTrack();
       } else {
         // Let audio release tails ring while stopped (render still runs).
         clearGates();
@@ -516,11 +632,16 @@ struct CavianLaneShift : Module {
       outputs[RESET_OUTPUT].setVoltage(0.f);
     }
 
+    const double stepSeconds = 60.0 / (double)std::max(20, bpm) / 4.0;
     if (!running) {
-      for (int c = 0; c < kAudioChannels; c++) outputs[GATE_OUTPUTS + c].setVoltage(0.f);
+      for (int c = 0; c < kAudioChannels; c++) {
+        outputs[GATE_OUTPUTS + c].setVoltage(0.f);
+        gatePulse[c] = 0.f;
+        gateIsTrigger[c] = false;
+        delayedFire[c] = DelayedLaneFire();
+      }
       outputs[CLOCK_OUTPUT].setVoltage(0.f);
       masterClockPulse = 0.f;
-      for (int c = 0; c < kAudioChannels; c++) gatePulse[c] = 0.f;
     } else {
       const bool externalClock = inputs[CLK_INPUT].isConnected();
       bool advance = false;
@@ -530,7 +651,6 @@ struct CavianLaneShift : Module {
           phase = 0.0;
         }
       } else {
-        const double stepSeconds = 60.0 / (double)std::max(20, bpm) / 4.0;
         phase += (double)args.sampleTime;
         if (phase >= stepSeconds) {
           phase -= stepSeconds;
@@ -541,47 +661,90 @@ struct CavianLaneShift : Module {
 
       if (advance) {
         currentStep = (currentStep + 1) % kSteps;
-        if (currentStep == 0) {
-          advanceLoop(pattern);
+        bool stopAtEnd = false;
+        if (currentStep == 0 && stepCount > 0) {
+          stopAtEnd = advancePlaybackCycle();
         }
+        if (stopAtEnd) {
+          running = false;
+          currentStep = -1;
+          phase = 0.0;
+          stepCount = 0;
+          clearGates();
+        } else {
+          // Fresh step: clear the delayed-fire queue from the previous step.
+          clearPendingFires();
+          const int g = pattern.activeGroup;
+          const int pr = pattern.activePreset;
+          for (int c = 0; c < kAudioChannels; c++) {
+            uint8_t value = pattern.cave[g][pr][c][currentStep];
+            if (value != kStepOff && pattern.unmuted[c]) {
+              const uint8_t chance = std::min<uint8_t>(100, pattern.prob[g][pr][c]);
+              if (chance == 0) {
+                value = kStepOff;
+              } else if (chance < 100) {
+                probRng ^= probRng << 13;
+                probRng ^= probRng >> 17;
+                probRng ^= probRng << 5;
+                if ((probRng % 100u) >= chance) value = kStepOff;
+              }
+            }
+            if (!pattern.unmuted[c] || value == kStepOff) {
+              outputs[GATE_OUTPUTS + c].setVoltage(0.f);
+              gateIsTrigger[c] = false;
+              gatePulse[c] = 0.f;
+              continue;
+            }
 
-        uint8_t values[kAudioChannels];
-        for (int c = 0; c < kAudioChannels; c++) {
-          values[c] = pattern.cave[pattern.activeGroup][pattern.activePreset][c][currentStep];
-          if (values[c] != kStepOff && pattern.unmuted[c]) {
-            const uint8_t chance = std::min<uint8_t>(100, pattern.prob[pattern.activeGroup][pattern.activePreset][c]);
-            if (chance == 0) {
-              values[c] = kStepOff;
-            } else if (chance < 100) {
-              probRng ^= probRng << 13;
-              probRng ^= probRng >> 17;
-              probRng ^= probRng << 5;
-              if ((probRng % 100u) >= chance) values[c] = kStepOff;
+            int swingPct = pattern.swingGlobalMode
+                               ? (int)pattern.swingAmount[c]
+                               : (int)pattern.swing[g][pr][c][currentStep];
+            if (pattern.grooveChannel[g][pr][c]) {
+              const int groove = (int)pattern.groove[g][pr][c][currentStep];
+              const int lo = std::min(swingPct, groove);
+              const int hi = std::max(swingPct, groove);
+              if (hi > lo) {
+                grooveRng ^= grooveRng << 13;
+                grooveRng ^= grooveRng >> 17;
+                grooveRng ^= grooveRng << 5;
+                swingPct = lo + (int)(grooveRng % (uint32_t)(hi - lo + 1));
+              }
+            }
+            swingPct = clamp(swingPct, -50, 50);
+            const bool gate = value == kStepGate;
+            const uint8_t note = getNote(c, currentStep);
+            const double offsetSeconds = ((double)swingPct / 100.0) * stepSeconds;
+            if (offsetSeconds <= 0.0) {
+              triggerLaneNow(c, gate, (uint8_t)currentStep, note);
+            } else {
+              DelayedLaneFire& fire = delayedFire[c];
+              fire.active = true;
+              fire.gate = gate;
+              fire.step = (uint8_t)currentStep;
+              fire.note = note;
+              fire.delay = (float)offsetSeconds;
+              outputs[GATE_OUTPUTS + c].setVoltage(0.f);
+              gateIsTrigger[c] = false;
+              gatePulse[c] = 0.f;
             }
           }
-          if (pattern.unmuted[c] && values[c] != kStepOff) {
-            outputs[GATE_OUTPUTS + c].setVoltage(10.f);
-            gateIsTrigger[c] = (values[c] == kStepTrigger);
-            gatePulse[c] = gateIsTrigger[c] ? 0.010f : 0.f;
-          } else {
-            outputs[GATE_OUTPUTS + c].setVoltage(0.f);
-            gateIsTrigger[c] = false;
-            gatePulse[c] = 0.f;
-          }
-        }
 
-        // Trigger each active lane with its per-pattern note and selected voice.
-        for (int c = 0; c < kAudioChannels; c++) {
-          if (!pattern.unmuted[c]) continue;
-          const uint8_t v = values[c];
-          if (v != kStepTrigger && v != kStepGate) continue;
-          audioEngine.triggerOne((uint8_t)currentStep, c, v == kStepGate,
-                                 getNote(c, currentStep), audioConfig.voices[c]);
+          masterClockPulse = 0.002f;
+          outputs[CLOCK_OUTPUT].setVoltage(10.f);
+          stepCount++;
         }
+      }
 
-        masterClockPulse = 0.002f;
-        outputs[CLOCK_OUTPUT].setVoltage(10.f);
-        stepCount++;
+      // Positive swing/groove offsets: trigger each lane at its scheduled time.
+      for (int c = 0; c < kAudioChannels; c++) {
+        DelayedLaneFire& fire = delayedFire[c];
+        if (!fire.active) continue;
+        fire.delay -= args.sampleTime;
+        if (fire.delay <= 0.f) {
+          const DelayedLaneFire due = fire;
+          fire = DelayedLaneFire();
+          triggerLaneNow(c, due.gate, due.step, due.note);
+        }
       }
 
       for (int c = 0; c < kAudioChannels; c++) {
@@ -652,6 +815,20 @@ struct CavianLaneShift : Module {
     json_object_set_new(rootJ, "send1", send1J);
     json_object_set_new(rootJ, "send2", send2J);
     json_object_set_new(rootJ, "esp32Host", json_string(esp32Host.c_str()));
+
+    json_object_set_new(rootJ, "trackEnabled", json_boolean(track.enabled));
+    json_object_set_new(rootJ, "trackLoopAll", json_boolean(track.loopAll));
+    json_object_set_new(rootJ, "trackIndex", json_integer(track.index));
+    json_object_set_new(rootJ, "trackPass", json_integer(track.pass));
+    json_t* trackPartsJ = json_array();
+    for (uint16_t i = 0; i < track.count; i++) {
+      json_t* partJ = json_object();
+      json_object_set_new(partJ, "g", json_integer(track.parts[i].group));
+      json_object_set_new(partJ, "p", json_integer(track.parts[i].preset));
+      json_object_set_new(partJ, "repeat", json_integer(track.parts[i].repeat));
+      json_array_append_new(trackPartsJ, partJ);
+    }
+    json_object_set_new(rootJ, "trackParts", trackPartsJ);
     return rootJ;
   }
 
@@ -748,6 +925,39 @@ struct CavianLaneShift : Module {
     json_t* hostJ = json_object_get(rootJ, "esp32Host");
     if (hostJ && json_is_string(hostJ)) setEsp32Host(json_string_value(hostJ));
     else setEsp32Host("cavian.local");
+
+    track.clear();
+    json_t* tEnabledJ = json_object_get(rootJ, "trackEnabled");
+    json_t* tLoopAllJ = json_object_get(rootJ, "trackLoopAll");
+    json_t* tIndexJ = json_object_get(rootJ, "trackIndex");
+    json_t* tPassJ = json_object_get(rootJ, "trackPass");
+    if (tEnabledJ && json_is_boolean(tEnabledJ)) track.enabled = json_boolean_value(tEnabledJ);
+    if (tLoopAllJ && json_is_boolean(tLoopAllJ)) track.loopAll = json_boolean_value(tLoopAllJ);
+    if (tIndexJ && json_is_integer(tIndexJ)) track.index = (uint16_t)clamp((int)json_integer_value(tIndexJ), 0, 65535);
+    if (tPassJ && json_is_integer(tPassJ)) track.pass = (uint16_t)clamp((int)json_integer_value(tPassJ), 0, 65535);
+    json_t* partsJ = json_object_get(rootJ, "trackParts");
+    if (partsJ && json_is_array(partsJ)) {
+      const size_t n = std::min<size_t>(kMaxTrackParts, json_array_size(partsJ));
+      for (size_t i = 0; i < n; i++) {
+        json_t* partJ = json_array_get(partsJ, i);
+        if (!partJ || !json_is_object(partJ)) continue;
+        json_t* gJ = json_object_get(partJ, "g");
+        json_t* pJ = json_object_get(partJ, "p");
+        json_t* rJ = json_object_get(partJ, "repeat");
+        TrackPart part;
+        const int gv = gJ && json_is_integer(gJ) ? (int)json_integer_value(gJ) : 0;
+        const int pv = pJ && json_is_integer(pJ) ? (int)json_integer_value(pJ) : 0;
+        part.group = (uint8_t)(((gv % kGroups) + kGroups) % kGroups);
+        part.preset = (uint8_t)(((pv % kPresets) + kPresets) % kPresets);
+        part.repeat = (uint16_t)clamp(rJ && json_is_integer(rJ) ? (int)json_integer_value(rJ) : 1, 1, (int)kMaxTrackRepeat);
+        track.parts[track.count++] = part;
+      }
+    }
+    track.clamp();
+    if (track.enabled && track.count > 0) {
+      pattern.activeGroup = track.parts[track.index].group;
+      pattern.activePreset = track.parts[track.index].preset;
+    }
 
     // Transport starts paused; pattern and params are restored.
     running = false;
@@ -1099,6 +1309,12 @@ struct MainStatus : Widget {
       running = module->running;
       line1 = string::f("%s  %d BPM  B%d·P%d  CH%d", running ? "RUN" : "STOP", p.bpm,
                         p.activeGroup + 1, p.activePreset + 1, ch + 1);
+      if (module->track.enabled && module->track.count > 0) {
+        const int ti = clamp((int)module->track.index, 0, (int)module->track.count - 1);
+        const int rep = std::max(1, (int)module->track.parts[ti].repeat);
+        const int pp = clamp((int)module->track.pass + 1, 1, rep);
+        line1 += string::f("  TRK %d/%d×%d p%d/%d", ti + 1, (int)module->track.count, rep, pp, rep);
+      }
       line2 = string::f("STEP %d/8  %s  %s  S1 %d  S2 %d", step + 1,
                         noteName(module->getNote(ch, step)).c_str(),
                         voiceDisplayName(module->audioConfig.voices[ch]),
@@ -1592,6 +1808,52 @@ struct CavianLaneShiftWidget : ModuleWidget {
     menu->addChild(createMenuLabel("Pads: click Off→Trig→Gate · drag paint · right-click clear"));
     menu->addChild(createMenuLabel("Gutter: click lane to select · right edge/right-click mutes"));
     menu->addChild(createMenuLabel("NOTE bars: drag ↑↓ · SEND: drag, right-click resets"));
+
+    menu->addChild(new MenuSeparator());
+    menu->addChild(createMenuLabel("TRACK · BANK·PATTERN SEQUENCE"));
+    {
+      const bool hasTrack = module->track.count > 0;
+      const bool trackOn = module->track.enabled;
+      ui::MenuItem* playTrackItem = createCheckMenuItem("Play Track", "", [=]() {
+        return module->track.enabled;
+      }, [=]() {
+        module->trackToggle(!module->track.enabled);
+      });
+      playTrackItem->disabled = !hasTrack;
+      menu->addChild(playTrackItem);
+      menu->addChild(createMenuItem("Add current B·P to Track", "", [=]() { module->trackAddCurrent(); }));
+      menu->addChild(createCheckMenuItem("After last part: loop", "", [=]() {
+        return module->track.loopAll;
+      }, [=]() {
+        module->track.loopAll = true;
+      }));
+      menu->addChild(createCheckMenuItem("After last part: stop", "", [=]() {
+        return !module->track.loopAll;
+      }, [=]() {
+        module->track.loopAll = false;
+      }));
+      if (hasTrack) {
+        menu->addChild(createMenuLabel(string::f("Track: %d part%s%s", (int)module->track.count,
+                                                 module->track.count == 1 ? "" : "s",
+                                                 trackOn ? "" : " (off)")));
+        menu->addChild(createSubmenuItem("Edit Track parts", "", [=](ui::Menu* sub) {
+          for (int i = 0; i < (int)module->track.count; i++) {
+            const TrackPart part = module->track.parts[i];
+            sub->addChild(createSubmenuItem(string::f("%d. B%d·P%d ×%d", i + 1, part.group + 1,
+                                                      part.preset + 1, part.repeat),
+                                            "", [=](ui::Menu* sub2) {
+              sub2->addChild(createMenuItem("Repeat +1", "", [=]() { module->trackAdjustRepeat(i, 1); }));
+              sub2->addChild(createMenuItem("Repeat -1", "", [=]() { module->trackAdjustRepeat(i, -1); }));
+              sub2->addChild(createMenuItem("Move up", "", [=]() { module->trackMove(i, -1); }));
+              sub2->addChild(createMenuItem("Move down", "", [=]() { module->trackMove(i, 1); }));
+              sub2->addChild(new MenuSeparator());
+              sub2->addChild(createMenuItem("Remove part", "", [=]() { module->trackRemove(i); }));
+            }));
+          }
+        }));
+        menu->addChild(createMenuItem("Clear Track", "", [=]() { module->trackClear(); }));
+      }
+    }
 
     menu->addChild(new MenuSeparator());
     menu->addChild(createMenuLabel("ESP32 LINK"));

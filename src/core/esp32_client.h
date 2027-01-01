@@ -10,6 +10,7 @@
 
 #include "audio_engine.h"
 #include "pattern.h"
+#include "track.h"
 
 namespace cavian {
 
@@ -21,6 +22,8 @@ struct Esp32LiveState {
   uint8_t notes[kEsp32NotesBytes] = {};
   bool hasVoices = false;
   int voiceIndices[kAudioChannels];  // -1 when unsupported on this build
+  bool hasTrack = false;
+  Track track;
 
   Esp32LiveState() {
     for (int c = 0; c < kAudioChannels; c++) voiceIndices[c] = -1;
@@ -43,7 +46,7 @@ class Esp32Client {
   // Pushes a VCV pattern bank + notes matrix + lane voices to the ESP32 live
   // state without changing transport, gates or hosted-audio settings.
   bool saveLive(const Pattern& pattern, const uint8_t* notes, size_t notesLen,
-                const AudioVoice* voices, std::string& error);
+                const AudioVoice* voices, const Track& track, std::string& error);
 
  private:
   std::string host_;
@@ -52,6 +55,8 @@ class Esp32Client {
 
 // Helper exposed for tests / diagnostics.
 std::string esp32AudioJson(const AudioVoice* voices, uint16_t bpm);
+std::string esp32TrackJson(const Track& track);
+bool parseEsp32TrackJson(const std::string& json, Track& out);
 bool parseJsonStringField(const std::string& json, const std::string& key, std::string& out);
 bool parseJsonStringArray(const std::string& json, const std::string& key, std::vector<std::string>& out);
 
